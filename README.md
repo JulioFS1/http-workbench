@@ -2,11 +2,12 @@
 
 Ferramenta desktop em Rust para construir, executar, analisar e salvar chamadas HTTP.
 
-> **Estado atual: Etapas 1 a 5 concluídas.** Motor HTTP testado, aplicativo
+> **Estado atual: Etapas 1 a 6 concluídas.** Motor HTTP testado, aplicativo
 > desktop (Tauri 2 + Svelte 5) para construir, executar e cancelar requisições,
 > importador de comandos cURL, análise da resposta (status explicado em
-> português, Pretty/Raw, busca, timeline, imagens, hex e download) e
-> pré-visualização isolada de HTML e PDF.
+> português, Pretty/Raw, busca, timeline, imagens, hex e download),
+> pré-visualização isolada de HTML e PDF, e persistência local: coleções e
+> modelos, ambientes com variáveis `{{nome}}`, histórico e cofre de segredos.
 
 ## Estrutura
 
@@ -24,6 +25,8 @@ crates/
 │       ├── inspect.rs    # tipo do corpo, visualização Pretty, imagem, hex, nome do arquivo
 │       ├── format.rs     # reindentação de JSON/XML preservando os tokens
 │       ├── preview.rs    # regras de segurança do preview HTML (CSP, sandbox, <base>)
+│       ├── variables.rs  # {{variáveis}}: referências, resolução, ciclos e indefinidas
+│       ├── sensitive.rs  # localiza todos os campos com credenciais de um HttpRequest
 │       └── secret.rs     # Secret: nunca aparece em Debug/Display/logs
 ├── workbench-executor/   # Motor: reqwest 0.13 + rustls + tokio
 │   └── src/
@@ -35,8 +38,17 @@ crates/
 │       ├── redirect.rs   # política com registro da cadeia de redirecionamentos
 │       └── cookies.rs    # leitura de Set-Cookie
 ├── workbench-importer/   # trait Importer; curl/ (tokenize.rs: Bash/PowerShell/CMD, options.rs, mod.rs)
+├── workbench-storage/    # persistência SQLite (rusqlite, migrações por user_version)
+│   └── src/
+│       ├── db.rs         # esquema e migrações
+│       ├── vault.rs      # cofre: XChaCha20-Poly1305, chave no armazenamento seguro do SO
+│       ├── seal.rs       # HttpRequest → JSON sem credenciais + referências ao cofre (e volta)
+│       ├── collections.rs # coleções, pastas, modelos (criar, salvar, duplicar, mover, buscar)
+│       ├── environments.rs # variáveis globais e por ambiente, ambiente ativo
+│       └── history.rs    # histórico com retenção e privacidade configuráveis
 ├── workbench-cli/        # binário `workbench` para usar o motor sem interface
-└── workbench-app/        # app Tauri 2: comandos finos (src/lib.rs) sobre src/api.rs e src/preview.rs
+└── workbench-app/        # app Tauri 2: comandos finos (src/lib.rs, src/storage_cmds.rs) sobre
+                          # src/api.rs, src/preview.rs e src/workspace.rs (execução + variáveis + histórico)
 ui/                       # frontend Svelte 5 + TypeScript (Vite)
 └── src/
     ├── lib/bindings/     # tipos TS GERADOS dos modelos Rust (ts-rs) — não editar
@@ -52,7 +64,7 @@ interface e o motor mostram e enviam exatamente o mesmo.
 
 ## Compilar e testar
 
-Requisitos: Rust stable ≥ 1.85. No Windows, Visual Studio Build Tools com C++.
+Requisitos: Rust stable ≥ 1.89. No Windows, Visual Studio Build Tools com C++.
 O backend TLS (rustls com aws-lc-rs) compila código C; se a compilação falhar no
 Windows, instale também CMake e NASM.
 
@@ -139,6 +151,37 @@ página conforme a rolagem, com zoom, seleção de texto e busca. JavaScript de 
 XFA não são executados. As fontes padrão, os mapas de caracteres e os decodificadores
 são servidos localmente (`npm run pdfjs-assets`, executado por `dev` e `build`).
 
+## Coleções, ambientes e histórico
+
+Os dados ficam em `workbench.db` (SQLite) na pasta de dados do aplicativo
+(`%APPDATA%\dev.httpworkbench.app` no Windows, `~/.local/share/dev.httpworkbench.app`
+no Linux, `~/Library/Application Support/dev.httpworkbench.app` no macOS).
+
+* **Modelos:** "Salvar como…" grava a requisição do construtor numa coleção ou pasta;
+  "Salvar" (Ctrl+S) atualiza o modelo aberto. Editar o construtor **nunca** altera o
+  modelo sozinho: um ● indica alterações não salvas, e abrir outro modelo pede
+  confirmação. Coleções e pastas podem ser criadas, renomeadas e excluídas; modelos
+  podem ser renomeados, duplicados, movidos, excluídos e buscados por nome, descrição,
+  URL ou método.
+* **Credenciais:** ao salvar, senhas, tokens, chaves de API, valores de headers e
+  parâmetros sensíveis, cookies, campos de formulário sensíveis, senha do proxy e do
+  PKCS#12 e a senha embutida na URL saem do JSON do modelo e vão para o cofre,
+  cifrados com XChaCha20-Poly1305 (o id do segredo entra como dado autenticado). A
+  chave de 256 bits fica no armazenamento seguro do sistema (Credential Manager,
+  Keychain ou Secret Service), nunca no banco. Valores que são só `{{variável}}`
+  ficam no modelo, pois não contêm o segredo.
+* **Ambientes:** Desenvolvimento, Homologação e Produção são criados no primeiro uso.
+  Variáveis globais valem sempre; as do ambiente ativo sobrescrevem as de mesmo
+  nome. Variáveis marcadas com 🔒 vão para o cofre, nunca voltam para a tela (só
+  podem ser substituídas) e seus valores são mascarados na URL final, nos headers
+  enviados, nas mensagens de erro e no histórico. Variável indefinida ou ciclo
+  (`a → b → a`) bloqueia o envio com a lista dos nomes.
+* **Histórico:** cada execução é registrada com método, URL (credenciais
+  mascaradas), status ou erro, duração, tamanho, modelo e ambiente. Por padrão:
+  500 registros, 30 dias e **sem corpos** de requisição ou resposta. Guardar corpos
+  é opção explícita, com aviso. Reabrir um item coloca a requisição no construtor
+  como não salva.
+
 ## Importar cURL
 
 Clique em **Importar** ou cole um `curl ...` na barra de URL. O comando é apenas
@@ -218,10 +261,24 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
   principal (sem o proxy e o TLS da requisição), e o servidor fica sabendo que o
   documento foi aberto. Por isso a opção vem desligada e mostra um aviso.
 * **Segredos e serialização:** `Secret` serializa o valor real, porque o modelo
-  trafega entre o motor e a interface. A gravação em disco (Etapa 6) vai trocar os
-  segredos por referências ao cofre do sistema.
+  trafega entre o motor e a interface (só em memória). Em disco, os segredos viram
+  referências ao cofre.
+* **Cofre indisponível:** se o armazenamento seguro do sistema não responder (no
+  Linux, é preciso um serviço Secret Service ativo, como GNOME Keyring ou KWallet),
+  o app avisa e salva os modelos **sem** as credenciais, listando quais ficaram de
+  fora. Nada é gravado em texto puro. Se a chave do sistema for apagada, os segredos
+  já gravados não podem mais ser lidos (o app avisa e os campos ficam vazios).
+* **Credenciais dentro de corpos livres** (JSON, XML ou texto) não são detectadas
+  automaticamente. Use uma variável secreta (`{{senha}}`) no corpo para que o valor
+  vá para o cofre. Por isso o histórico não guarda corpos por padrão.
+* **Mascaramento na exibição:** valores secretos com menos de 4 caracteres não são
+  mascarados nos textos exibidos (mascarar todo "1" deixaria a tela ilegível).
+* **Variáveis em parâmetros de query:** o valor é codificado para a URL, exceto `%`,
+  que é mantido para não codificar duas vezes um valor já codificado.
+* **Banco local não cifrado:** URLs, nomes e corpos (se ativados) ficam em texto no
+  SQLite; só as credenciais são cifradas.
 
 ## Próximas etapas
 
-6. SQLite, coleções, ambientes/variáveis, histórico, cofre de segredos ·
-7. OAuth 2.0, Digest, mTLS testado ponta a ponta, HAR, exportação.
+7. OAuth 2.0, Digest, mTLS testado ponta a ponta, HAR, exportação de modelos (com
+   remoção ou mascaramento de credenciais) e cookies persistentes.

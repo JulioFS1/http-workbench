@@ -14,6 +14,22 @@ import type { QueryParam } from "./bindings/QueryParam";
 import type { ResponseView } from "./bindings/ResponseView";
 import type { UrlParts } from "./bindings/UrlParts";
 import type { ValidationReport } from "./bindings/ValidationReport";
+import type { Analysis } from "./bindings/Analysis";
+import type { Collection } from "./bindings/Collection";
+import type { CollectionTree } from "./bindings/CollectionTree";
+import type { Environment } from "./bindings/Environment";
+import type { ExecContext } from "./bindings/ExecContext";
+import type { Folder } from "./bindings/Folder";
+import type { HistoryDetail } from "./bindings/HistoryDetail";
+import type { HistoryEntry } from "./bindings/HistoryEntry";
+import type { HistorySettings } from "./bindings/HistorySettings";
+import type { ModelSummary } from "./bindings/ModelSummary";
+import type { NewModel } from "./bindings/NewModel";
+import type { SaveResult } from "./bindings/SaveResult";
+import type { SavedModel } from "./bindings/SavedModel";
+import type { StorageStatus } from "./bindings/StorageStatus";
+import type { VariableInput } from "./bindings/VariableInput";
+import type { VariableSet } from "./bindings/VariableSet";
 
 export const appDefaults = () => invoke<AppDefaults>("app_defaults");
 export const splitUrl = (full: string) => invoke<UrlParts>("split_url", { full });
@@ -29,9 +45,13 @@ export const cancelRequest = (executionId: string) => invoke<boolean>("cancel_re
 export type ExecutionResult = { ok: true; response: ResponseView } | { ok: false; error: ErrorView };
 
 /** Executa a requisição. Erros de transporte voltam como `ErrorView`, nunca como status HTTP. */
-export async function executeRequest(executionId: string, request: HttpRequest): Promise<ExecutionResult> {
+export async function executeRequest(
+  executionId: string,
+  request: HttpRequest,
+  context: ExecContext,
+): Promise<ExecutionResult> {
   try {
-    const response = await invoke<ResponseView>("execute_request", { executionId, request });
+    const response = await invoke<ResponseView>("execute_request", { executionId, request, context });
     return { ok: true, response };
   } catch (e) {
     return { ok: false, error: asExecutionError(e) };
@@ -66,3 +86,56 @@ export const openPreviewWindow = (executionId: string, options: PreviewOptions) 
 
 /** Bytes de uma resposta PDF (binário, sem base64). */
 export const pdfBytes = (executionId: string) => invoke<ArrayBuffer>("pdf_bytes", { executionId });
+
+/** Validação + prévia com as variáveis do ambiente resolvidas (segredos mascarados). */
+export const analyzeRequest = (request: HttpRequest, environmentId: string | null) =>
+  invoke<Analysis>("analyze_request", { request, environmentId });
+
+// ---- Persistência -------------------------------------------------------------
+// Os erros chegam como `StorageErrorView` ({ kind, message }).
+
+/** Texto de um erro de persistência (ou de qualquer rejeição do IPC). */
+export function errorText(e: unknown): string {
+  if (e && typeof e === "object" && "message" in e) return String((e as { message: unknown }).message);
+  return String(e);
+}
+
+export const storageStatus = () => invoke<StorageStatus>("storage_status");
+export const collectionTree = () => invoke<CollectionTree[]>("collection_tree");
+export const createCollection = (name: string, description = "") =>
+  invoke<Collection>("create_collection", { name, description });
+export const renameCollection = (id: string, name: string, description: string) =>
+  invoke<void>("rename_collection", { id, name, description });
+export const deleteCollection = (id: string) => invoke<void>("delete_collection", { id });
+export const createFolder = (collectionId: string, parentId: string | null, name: string) =>
+  invoke<Folder>("create_folder", { collectionId, parentId, name });
+export const renameFolder = (id: string, name: string) => invoke<void>("rename_folder", { id, name });
+export const deleteFolder = (id: string) => invoke<void>("delete_folder", { id });
+
+export const createModel = (model: NewModel) => invoke<SaveResult>("create_model", { model });
+export const updateModel = (id: string, request: HttpRequest) => invoke<SaveResult>("update_model", { id, request });
+export const renameModel = (id: string, name: string, description: string) =>
+  invoke<void>("rename_model", { id, name, description });
+export const moveModel = (id: string, collectionId: string, folderId: string | null) =>
+  invoke<void>("move_model", { id, collectionId, folderId });
+export const getModel = (id: string) => invoke<SavedModel>("get_model", { id });
+export const duplicateModel = (id: string) => invoke<SaveResult>("duplicate_model", { id });
+export const deleteModel = (id: string) => invoke<void>("delete_model", { id });
+export const searchModels = (query: string) => invoke<ModelSummary[]>("search_models", { query });
+
+export const variableSet = () => invoke<VariableSet>("variable_set");
+export const createEnvironment = (name: string) => invoke<Environment>("create_environment", { name });
+export const renameEnvironment = (id: string, name: string) => invoke<void>("rename_environment", { id, name });
+export const deleteEnvironment = (id: string) => invoke<void>("delete_environment", { id });
+export const setActiveEnvironment = (id: string | null) => invoke<void>("set_active_environment", { id });
+/** Retorna os nomes dos segredos que não puderam ir para o cofre. */
+export const saveVariables = (environmentId: string | null, variables: VariableInput[]) =>
+  invoke<string[]>("save_variables", { environmentId, variables });
+
+export const listHistory = (query: string, limit: number, offset: number) =>
+  invoke<HistoryEntry[]>("list_history", { query, limit, offset });
+export const getHistory = (id: string) => invoke<HistoryDetail>("get_history", { id });
+export const deleteHistory = (id: string) => invoke<void>("delete_history", { id });
+export const clearHistory = () => invoke<void>("clear_history");
+export const historySettings = () => invoke<HistorySettings>("history_settings");
+export const setHistorySettings = (settings: HistorySettings) => invoke<void>("set_history_settings", { settings });

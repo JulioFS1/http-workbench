@@ -1,6 +1,6 @@
 <script lang="ts">
   import { wb } from "../lib/state.svelte";
-  import { looksLikeCurl } from "../lib/api";
+  import { errorText, looksLikeCurl } from "../lib/api";
 
   /** Colar um comando cURL na barra de URL abre a importação em vez de virar URL. */
   async function onPaste(e: ClipboardEvent) {
@@ -25,6 +25,28 @@
   }
 </script>
 
+<div class="model-line">
+  {#if wb.loaded}
+    <span class="model-name" title={wb.loaded.summary.description}>{wb.loaded.summary.name}</span>
+    {#if wb.dirty}<span class="dirty" title="O modelo salvo não muda até você salvar">● alterações não salvas</span>{/if}
+  {:else}
+    <span class="muted">Requisição não salva</span>
+  {/if}
+  <span class="spacer"></span>
+  {#if wb.persistent}
+    <label class="inline env">Ambiente
+      <select value={wb.activeEnv ?? ""} onchange={(e) => wb.setEnvironment(e.currentTarget.value || null)} aria-label="Ambiente ativo">
+        <option value="">Nenhum (só globais)</option>
+        {#each wb.vars?.environments ?? [] as env (env.id)}<option value={env.id}>{env.name}</option>{/each}
+      </select>
+    </label>
+  {/if}
+  <button type="button" onclick={() => wb.newRequest()} title="Nova requisição em branco">Nova</button>
+  {#if wb.persistent}
+    <button type="button" onclick={() => wb.save().catch((e) => (wb.notices = [errorText(e)]))} disabled={!!wb.loaded && !wb.dirty} title="Salvar (Ctrl+S)">Salvar</button>
+    <button type="button" onclick={() => wb.saveAs()} title="Salvar como novo modelo">Salvar como…</button>
+  {/if}
+</div>
 <form class="request-bar" onsubmit={(e) => { e.preventDefault(); wb.send(); }}>
   <select class="method" value={customMode || !isStandard ? "__custom" : req.method} onchange={(e) => chooseMethod(e.currentTarget.value)} aria-label="Método">
     {#each wb.methods as m (m)}<option value={m}>{m}</option>{/each}
@@ -51,4 +73,7 @@
 </form>
 {#if wb.urlFragment !== null}
   <p class="warn-inline">O fragmento <code>#{wb.urlFragment}</code> não é enviado ao servidor.</p>
+{/if}
+{#if wb.usedVariables.length}
+  <p class="vars-inline muted">Variáveis: {#each wb.usedVariables as v, i (v)}{i ? ", " : ""}<code>{`{{${v}}}`}</code>{/each}{wb.activeEnv ? "" : " · nenhum ambiente ativo"}</p>
 {/if}

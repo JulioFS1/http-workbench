@@ -12,6 +12,10 @@
   import ResponsePanel from "./components/ResponsePanel.svelte";
   import ImportDialog from "./components/ImportDialog.svelte";
   import ImportNotice from "./components/ImportNotice.svelte";
+  import Notices from "./components/Notices.svelte";
+  import Sidebar from "./components/Sidebar.svelte";
+  import FormDialog from "./components/FormDialog.svelte";
+  import { errorText } from "./lib/api";
 
   type Tab = "params" | "headers" | "auth" | "body" | "cookies" | "settings";
   let tab = $state<Tab>("params");
@@ -23,6 +27,9 @@
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
         if (!wb.hasErrors) wb.send();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        wb.save().catch((err) => (wb.notices = [errorText(err)]));
       }
     };
     window.addEventListener("keydown", onKey);
@@ -56,9 +63,12 @@
   {#if loadError}
     <p class="err">Falha ao iniciar: {loadError}</p>
   {:else if wb.request}
+    <Sidebar />
+    <div class="workarea">
     <section class="builder">
       <RequestBar />
       <ImportNotice />
+      <Notices />
       <nav class="tabs">
         {#each tabs as t (t.id)}<button class:active={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</button>{/each}
       </nav>
@@ -73,7 +83,9 @@
       <IssuesList />
     </section>
     <ResponsePanel />
+    </div>
     {#if wb.importText !== null}<ImportDialog />{/if}
+    {#key wb.dialog}{#if wb.dialog}<FormDialog spec={wb.dialog} />{/if}{/key}
   {:else}
     <p class="muted">Carregando…</p>
   {/if}

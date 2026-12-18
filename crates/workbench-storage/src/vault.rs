@@ -28,19 +28,30 @@ pub trait KeyProvider: Send + Sync {
 /// Armazenamento seguro do sistema operacional (crate `keyring`).
 pub struct OsKeyring;
 
+fn keyring_error(e: keyring::Error) -> String {
+    match e {
+        keyring::Error::NoDefaultStore => {
+            "o armazenamento seguro do sistema não está acessível (no Linux, é preciso um serviço Secret Service ativo, como o GNOME Keyring ou o KWallet)".into()
+        }
+        e => e.to_string(),
+    }
+}
+
+fn os_entry(install_id: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new(KEY_SERVICE, &format!("vault-{install_id}")).map_err(keyring_error)
+}
+
 impl KeyProvider for OsKeyring {
     fn load(&self, install_id: &str) -> Result<Option<[u8; 32]>, String> {
-        let entry = keyring::Entry::new(KEY_SERVICE, &format!("vault-{install_id}")).map_err(|e| e.to_string())?;
-        match entry.get_secret() {
+        match os_entry(install_id)?.get_secret() {
             Ok(bytes) => <[u8; 32]>::try_from(bytes.as_slice()).map(Some).map_err(|_| "chave com tamanho inválido".to_string()),
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(e.to_string()),
+            Err(e) => Err(keyring_error(e)),
         }
     }
 
     fn store(&self, install_id: &str, key: &[u8; 32]) -> Result<(), String> {
-        let entry = keyring::Entry::new(KEY_SERVICE, &format!("vault-{install_id}")).map_err(|e| e.to_string())?;
-        entry.set_secret(key).map_err(|e| e.to_string())
+        os_entry(install_id)?.set_secret(key).map_err(keyring_error)
     }
 }
 
