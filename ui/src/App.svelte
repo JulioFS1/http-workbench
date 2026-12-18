@@ -10,6 +10,8 @@
   import CookiesTab from "./components/CookiesTab.svelte";
   import SettingsTab from "./components/SettingsTab.svelte";
   import ResponsePanel from "./components/ResponsePanel.svelte";
+  import ImportDialog from "./components/ImportDialog.svelte";
+  import ImportNotice from "./components/ImportNotice.svelte";
 
   type Tab = "params" | "headers" | "auth" | "body" | "cookies" | "settings";
   let tab = $state<Tab>("params");
@@ -56,6 +58,7 @@
   {:else if wb.request}
     <section class="builder">
       <RequestBar />
+      <ImportNotice />
       <nav class="tabs">
         {#each tabs as t (t.id)}<button class:active={tab === t.id} onclick={() => (tab = t.id)}>{t.label}</button>{/each}
       </nav>
@@ -70,6 +73,7 @@
       <IssuesList />
     </section>
     <ResponsePanel />
+    {#if wb.importText !== null}<ImportDialog />{/if}
   {:else}
     <p class="muted">Carregando…</p>
   {/if}

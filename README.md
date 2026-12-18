@@ -2,8 +2,9 @@
 
 Ferramenta desktop em Rust para construir, executar, analisar e salvar chamadas HTTP.
 
-> **Estado atual: Etapas 1 e 2 concluídas.** Motor HTTP testado e aplicativo
-> desktop (Tauri 2 + Svelte 5) para construir, executar e cancelar requisições.
+> **Estado atual: Etapas 1 a 3 concluídas.** Motor HTTP testado, aplicativo
+> desktop (Tauri 2 + Svelte 5) para construir, executar e cancelar requisições, e
+> importador de comandos cURL.
 
 ## Estrutura
 
@@ -26,6 +27,7 @@ crates/
 │       ├── proxy.rs      # direto / sistema / personalizado (HTTP, HTTPS, SOCKS5) com auth
 │       ├── redirect.rs   # política com registro da cadeia de redirecionamentos
 │       └── cookies.rs    # leitura de Set-Cookie
+├── workbench-importer/   # trait Importer; curl/ (tokenize.rs: Bash/PowerShell/CMD, options.rs, mod.rs)
 ├── workbench-cli/        # binário `workbench` para usar o motor sem interface
 └── workbench-app/        # app Tauri 2: comandos finos (src/lib.rs) sobre src/api.rs
 ui/                       # frontend Svelte 5 + TypeScript (Vite)
@@ -70,6 +72,23 @@ Ctrl+Enter envia; durante a execução o botão Send vira Cancelar.
 
 Depois de alterar modelos no `workbench-core`, regenere os tipos do frontend com
 `npm run bindings` e confira com `npm run check`.
+
+## Importar cURL
+
+Clique em **Importar** ou cole um `curl ...` na barra de URL. O comando é apenas
+interpretado (nunca executado). A requisição vai para o construtor com a lista de
+avisos, para revisão antes do envio. São aceitas as sintaxes Bash, PowerShell
+(`curl.exe`, crase) e Windows CMD (`^`, inclusive o "Copy as cURL (cmd)" do Chrome).
+
+Regras de fidelidade: os padrões do cURL valem (sem `-L` não segue
+redirecionamentos, sem `--compressed` não envia `Accept-Encoding`, `-d` usa
+`application/x-www-form-urlencoded`); headers repetidos e a query original são
+preservados; o corpo é mantido byte a byte. Um `Authorization: Bearer/Basic` único
+é movido para a aba Auth e um header `Cookie` para a aba Cookies, com nota.
+Opções desconhecidas ou sem equivalente (`--digest`, `--resolve`, `--cookie-jar`,
+arquivos `@arquivo` que precisariam ser lidos...) geram avisos; opções de saída
+do terminal (`-s`, `-v`, `-o`...) geram uma nota. Os avisos nunca mostram senhas
+ou tokens.
 
 ## Usar pela CLI
 
@@ -127,7 +146,6 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
 
 ## Próximas etapas
 
-3. Importador cURL ·
 4. Base de status HTTP em português e formatação · 5. Preview HTML isolado ·
 6. SQLite, coleções, ambientes/variáveis, histórico, cofre de segredos ·
 7. OAuth 2.0, Digest, mTLS testado ponta a ponta, HAR, exportação.

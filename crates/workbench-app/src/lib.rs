@@ -17,6 +17,19 @@ fn app_defaults() -> AppDefaults {
 }
 
 #[tauri::command]
+fn import_curl(
+    text: String,
+    dialect: workbench_importer::curl::Dialect,
+) -> Result<workbench_importer::ImportOutcome, workbench_importer::ImportError> {
+    api::import_curl(&text, dialect)
+}
+
+#[tauri::command]
+fn looks_like_curl(text: String) -> bool {
+    api::looks_like_curl(&text)
+}
+
+#[tauri::command]
 fn split_url(full: String) -> UrlParts {
     api::split_url(&full)
 }
@@ -69,6 +82,8 @@ pub fn run() {
         .manage(Executions::default())
         .invoke_handler(tauri::generate_handler![
             app_defaults,
+            import_curl,
+            looks_like_curl,
             split_url,
             join_url,
             validate_request,

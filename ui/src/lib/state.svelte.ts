@@ -1,6 +1,7 @@
 // Estado da interface. A requisição é exatamente um `HttpRequest` do core, sem
 // modelo paralelo no frontend.
 import type { HttpRequest } from "./bindings/HttpRequest";
+import type { ImportIssue } from "./bindings/ImportIssue";
 import type { PreparedView } from "./bindings/PreparedView";
 import type { ValidationReport } from "./bindings/ValidationReport";
 import * as api from "./api";
@@ -19,6 +20,10 @@ class Workbench {
   executionId = $state<string | null>(null);
   result = $state<api.ExecutionResult | null>(null);
   startedAt = $state<number | null>(null);
+  /** Diálogo de importação aberto, com o texto inicial. */
+  importText = $state<string | null>(null);
+  /** Avisos da última importação, exibidos no construtor até serem dispensados. */
+  importIssues = $state<ImportIssue[]>([]);
 
   async init() {
     const d = await api.appDefaults();
@@ -26,6 +31,16 @@ class Workbench {
     this.commonHeaders = d.common_headers;
     this.request = d.request;
     this.urlText = "";
+  }
+
+  /** Carrega uma requisição importada no construtor. Nunca executa. */
+  async loadImported(request: HttpRequest, issues: ImportIssue[]) {
+    this.request = request;
+    this.urlFragment = null;
+    this.result = null;
+    this.importIssues = issues;
+    this.importText = null;
+    this.urlText = await api.joinUrl(request.url, request.query);
   }
 
   /** O usuário digitou na barra de URL: separa base e parâmetros (no Rust). */

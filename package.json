@@ -8,7 +8,7 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./ui/tsconfig.json",
     "test": "vitest run",
-    "bindings": "cargo test -p workbench-core --features ts --quiet",
+    "bindings": "cargo test -p workbench-core -p workbench-importer -p workbench-app --features workbench-core/ts,workbench-importer/ts,workbench-app/ts --quiet",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -4680,6 +4680,7 @@ dependencies = [
  "ts-rs",
  "workbench-core",
  "workbench-executor",
+ "workbench-importer",
 ]
 
 [[package]]
@@ -4722,6 +4723,21 @@ dependencies = [
  "tokio-util",
  "url",
  "workbench-core",
+]
+
+[[package]]
+name = "workbench-importer"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "tokio",
+ "ts-rs",
+ "workbench-core",
+ "workbench-executor",
 ]
 
 [[package]]

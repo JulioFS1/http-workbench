@@ -188,6 +188,19 @@ pub fn defaults() -> AppDefaults {
     }
 }
 
+/// Converte um comando cURL. Nada é executado; o resultado vai para revisão no
+/// construtor.
+pub fn import_curl(
+    text: &str,
+    dialect: workbench_importer::curl::Dialect,
+) -> Result<workbench_importer::ImportOutcome, workbench_importer::ImportError> {
+    workbench_importer::curl::import_curl(text, dialect)
+}
+
+pub fn looks_like_curl(text: &str) -> bool {
+    workbench_importer::curl::looks_like_curl(text)
+}
+
 pub fn split_url(full: &str) -> UrlParts {
     let s = core_url::split_url(full);
     UrlParts { base: s.base, query: s.query, fragment: s.fragment }
@@ -276,6 +289,14 @@ mod tests {
         let mut r = HttpRequest::new(Method::Get, url);
         r.settings.proxy = ProxyMode::Direct;
         r
+    }
+
+    #[test]
+    fn import_through_api() {
+        let o = import_curl("curl -X DELETE https://h/x/1", workbench_importer::curl::Dialect::Auto).unwrap();
+        assert_eq!(o.request.method, Method::Delete);
+        assert!(looks_like_curl("curl https://h"));
+        assert!(import_curl("ls", workbench_importer::curl::Dialect::Auto).is_err());
     }
 
     #[test]

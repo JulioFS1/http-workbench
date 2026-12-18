@@ -1,0 +1,23 @@
+[package]
+name = "workbench-importer"
+description = "Importadores do HTTP Workbench (cURL; extensível para HAR e Postman)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+workbench-core.workspace = true
+serde.workspace = true
+base64.workspace = true
+percent-encoding.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[features]
+ts = ["dep:ts-rs", "workbench-core/ts"]
+
+[dev-dependencies]
+workbench-executor.workspace = true
+tokio.workspace = true
+axum.workspace = true
+serde_json.workspace = true

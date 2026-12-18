@@ -355,13 +355,13 @@ fn validate_settings(req: &HttpRequest, r: &mut ValidationReport) {
         for (label, value) in [("http", &p.http), ("https", &p.https)] {
             if let Some(v) = value {
                 let ok = url::Url::parse(v)
-                    .map(|u| matches!(u.scheme(), "http" | "https" | "socks5" | "socks5h") && u.host_str().is_some())
+                    .map(|u| matches!(u.scheme(), "http" | "https" | "socks4" | "socks4a" | "socks5" | "socks5h") && u.host_str().is_some())
                     .unwrap_or(false);
                 if !ok {
                     r.error(
                         IssueCode::ProxyUrlInvalid,
                         format!("settings.proxy.{label}"),
-                        format!("URL de proxy inválida: '{v}'. Use http://, https://, socks5:// ou socks5h:// com host."),
+                        format!("URL de proxy inválida: '{v}'. Use http://, https://, socks4://, socks4a://, socks5:// ou socks5h:// com host."),
                     );
                 }
             }

@@ -1,5 +1,15 @@
 <script lang="ts">
   import { wb } from "../lib/state.svelte";
+  import { looksLikeCurl } from "../lib/api";
+
+  /** Colar um comando cURL na barra de URL abre a importação em vez de virar URL. */
+  async function onPaste(e: ClipboardEvent) {
+    const text = e.clipboardData?.getData("text") ?? "";
+    if (!/^\s*&?\s*curl/i.test(text)) return;
+    e.preventDefault();
+    if (await looksLikeCurl(text)) wb.importText = text;
+    else wb.setUrlText(text);
+  }
   const req = $derived(wb.request!);
   const isStandard = $derived(wb.methods.includes(req.method));
   let customMode = $state(false);
@@ -27,10 +37,12 @@
     class="url mono"
     value={wb.urlText}
     oninput={(e) => wb.setUrlText(e.currentTarget.value)}
+    onpaste={onPaste}
     placeholder="https://api.exemplo.com/v1/recurso?param=valor"
     aria-label="URL"
     spellcheck="false"
   />
+  <button type="button" onclick={() => (wb.importText = "")} title="Importar comando cURL">Importar</button>
   {#if wb.running}
     <button type="button" class="danger" onclick={() => wb.cancel()}>Cancelar</button>
   {:else}

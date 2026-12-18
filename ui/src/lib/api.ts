@@ -4,7 +4,9 @@ import { invoke } from "@tauri-apps/api/core";
 import type { AppDefaults } from "./bindings/AppDefaults";
 import type { ErrorView } from "./bindings/ErrorView";
 import type { FileInfo } from "./bindings/FileInfo";
+import type { Dialect } from "./bindings/Dialect";
 import type { HttpRequest } from "./bindings/HttpRequest";
+import type { ImportOutcome } from "./bindings/ImportOutcome";
 import type { PreparedView } from "./bindings/PreparedView";
 import type { QueryParam } from "./bindings/QueryParam";
 import type { ResponseView } from "./bindings/ResponseView";
@@ -18,6 +20,8 @@ export const validateRequest = (request: HttpRequest) => invoke<ValidationReport
 export const prepareRequest = (request: HttpRequest) => invoke<PreparedView>("prepare_request", { request });
 export const formatBody = (kind: "json" | "xml", content: string) => invoke<string>("format_body", { kind, content });
 export const fileInfo = (path: string) => invoke<FileInfo>("file_info", { path });
+export const importCurl = (text: string, dialect: Dialect) => invoke<ImportOutcome>("import_curl", { text, dialect });
+export const looksLikeCurl = (text: string) => invoke<boolean>("looks_like_curl", { text });
 export const cancelRequest = (executionId: string) => invoke<boolean>("cancel_request", { executionId });
 
 export type ExecutionResult = { ok: true; response: ResponseView } | { ok: false; error: ErrorView };
