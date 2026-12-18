@@ -1,0 +1,1191 @@
+[
+ {
+  "code": 100,
+  "name": "Continue",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor recebeu os headers e autoriza o cliente a enviar o corpo.",
+  "meaning": "Resposta intermediária; a resposta final vem em seguida.",
+  "causes": [
+   "O cliente enviou Expect: 100-continue."
+  ],
+  "next_steps": [
+   "Normalmente não exige ação; aguarde a resposta final."
+  ]
+ },
+ {
+  "code": 101,
+  "name": "Switching Protocols",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor aceitou trocar de protocolo, como pedido no header Upgrade.",
+  "meaning": "A conexão passa a usar outro protocolo (ex.: WebSocket).",
+  "causes": [
+   "Requisição com Upgrade: websocket ou h2c."
+  ],
+  "next_steps": [
+   "Use um cliente do protocolo negociado (ex.: cliente WebSocket) para continuar a comunicação."
+  ]
+ },
+ {
+  "code": 102,
+  "name": "Processing",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor (WebDAV) recebeu a requisição e ainda está processando.",
+  "meaning": "Evita timeout do cliente em operações longas.",
+  "causes": [
+   "Operação WebDAV demorada."
+  ],
+  "next_steps": [
+   "Aguarde a resposta final."
+  ]
+ },
+ {
+  "code": 103,
+  "name": "Early Hints",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor envia dicas antecipadas (ex.: Link: preload) antes da resposta final.",
+  "meaning": "Resposta intermediária para o navegador pré-carregar recursos.",
+  "causes": [
+   "Servidor/CDN com Early Hints habilitado."
+  ],
+  "next_steps": [
+   "Normalmente não exige ação."
+  ]
+ },
+ {
+  "code": 200,
+  "name": "OK",
+  "official": true,
+  "source": null,
+  "explanation": "A requisição foi bem-sucedida.",
+  "meaning": "O corpo traz o resultado solicitado (GET) ou o resultado da ação (POST/PUT).",
+  "causes": [
+   "Fluxo normal."
+  ],
+  "next_steps": [
+   "Confira se o conteúdo do corpo é o esperado."
+  ]
+ },
+ {
+  "code": 201,
+  "name": "Created",
+  "official": true,
+  "source": null,
+  "explanation": "A requisição foi bem-sucedida e um novo recurso foi criado.",
+  "meaning": "O header Location costuma indicar a URL do recurso criado.",
+  "causes": [
+   "POST ou PUT que criou um registro."
+  ],
+  "next_steps": [
+   "Verifique o header Location e o corpo com os dados do novo recurso."
+  ]
+ },
+ {
+  "code": 202,
+  "name": "Accepted",
+  "official": true,
+  "source": null,
+  "explanation": "A requisição foi aceita para processamento, mas ainda não foi concluída.",
+  "meaning": "O processamento é assíncrono; o resultado pode não estar disponível ainda.",
+  "causes": [
+   "Fila de processamento, tarefa em segundo plano."
+  ],
+  "next_steps": [
+   "Consulte o endpoint de status indicado pela API, se houver."
+  ]
+ },
+ {
+  "code": 203,
+  "name": "Non-Authoritative Information",
+  "official": true,
+  "source": null,
+  "explanation": "Sucesso, mas o conteúdo foi modificado por um intermediário (proxy).",
+  "meaning": "Os dados podem não ser exatamente os da origem.",
+  "causes": [
+   "Proxy de transformação no caminho."
+  ],
+  "next_steps": [
+   "Se precisar dos dados originais, tente sem o proxy."
+  ]
+ },
+ {
+  "code": 204,
+  "name": "No Content",
+  "official": true,
+  "source": null,
+  "explanation": "Sucesso, sem corpo na resposta.",
+  "meaning": "Comum em DELETE ou PUT quando não há nada a retornar.",
+  "causes": [
+   "Ação concluída sem dados de retorno."
+  ],
+  "next_steps": [
+   "Nenhuma ação necessária; a ausência de corpo é esperada."
+  ]
+ },
+ {
+  "code": 205,
+  "name": "Reset Content",
+  "official": true,
+  "source": null,
+  "explanation": "Sucesso; o cliente deve limpar o formulário/visão que originou a requisição.",
+  "meaning": "Raro em APIs.",
+  "causes": [
+   "Formulários HTML."
+  ],
+  "next_steps": [
+   "Nenhuma ação necessária em testes de API."
+  ]
+ },
+ {
+  "code": 206,
+  "name": "Partial Content",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor retornou apenas parte do recurso, conforme o header Range.",
+  "meaning": "Download parcial ou retomada de download.",
+  "causes": [
+   "Requisição com Range: bytes=..."
+  ],
+  "next_steps": [
+   "Confira o header Content-Range para saber qual trecho veio."
+  ]
+ },
+ {
+  "code": 207,
+  "name": "Multi-Status",
+  "official": true,
+  "source": null,
+  "explanation": "Resposta WebDAV com vários status, um por recurso, no corpo XML.",
+  "meaning": "Cada item do corpo tem seu próprio resultado.",
+  "causes": [
+   "Operação WebDAV em vários recursos."
+  ],
+  "next_steps": [
+   "Analise o XML do corpo para ver o status de cada item."
+  ]
+ },
+ {
+  "code": 208,
+  "name": "Already Reported",
+  "official": true,
+  "source": null,
+  "explanation": "WebDAV: membros já listados anteriormente na mesma resposta.",
+  "meaning": "Evita repetição em coleções com vínculos.",
+  "causes": [
+   "Operação WebDAV com bindings."
+  ],
+  "next_steps": [
+   "Normalmente não exige ação."
+  ]
+ },
+ {
+  "code": 226,
+  "name": "IM Used",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor aplicou manipulações de instância (delta encoding) à resposta.",
+  "meaning": "Raro.",
+  "causes": [
+   "Requisição com A-IM."
+  ],
+  "next_steps": [
+   "Normalmente não exige ação."
+  ]
+ },
+ {
+  "code": 300,
+  "name": "Multiple Choices",
+  "official": true,
+  "source": null,
+  "explanation": "Há várias representações possíveis do recurso.",
+  "meaning": "O cliente deve escolher uma das opções.",
+  "causes": [
+   "Negociação de conteúdo sem preferência clara."
+  ],
+  "next_steps": [
+   "Veja o corpo/headers para as opções e refine Accept/URL."
+  ]
+ },
+ {
+  "code": 301,
+  "name": "Moved Permanently",
+  "official": true,
+  "source": null,
+  "explanation": "O recurso mudou de endereço permanentemente.",
+  "meaning": "Use a nova URL (header Location) daqui em diante. Navegadores e o motor trocam POST por GET ao seguir.",
+  "causes": [
+   "Rota renomeada, troca de domínio, http→https."
+  ],
+  "next_steps": [
+   "Atualize a URL para o valor de Location.",
+   "Se o método precisa ser mantido, a API deveria usar 308."
+  ]
+ },
+ {
+  "code": 302,
+  "name": "Found",
+  "official": true,
+  "source": null,
+  "explanation": "O recurso está temporariamente em outro endereço.",
+  "meaning": "Siga o header Location; a URL original continua válida. POST costuma virar GET ao seguir.",
+  "causes": [
+   "Redirecionamento temporário, login, balanceamento."
+  ],
+  "next_steps": [
+   "Confira Location.",
+   "Se o redirecionamento leva a uma página de login, verifique a autenticação."
+  ]
+ },
+ {
+  "code": 303,
+  "name": "See Other",
+  "official": true,
+  "source": null,
+  "explanation": "O resultado deve ser obtido com GET em outra URL.",
+  "meaning": "Padrão após POST para levar o cliente ao recurso resultante.",
+  "causes": [
+   "Padrão POST/Redirect/GET."
+  ],
+  "next_steps": [
+   "Faça GET na URL do header Location."
+  ]
+ },
+ {
+  "code": 304,
+  "name": "Not Modified",
+  "official": true,
+  "source": null,
+  "explanation": "O recurso não mudou desde a versão que o cliente já tem em cache.",
+  "meaning": "Não há corpo; use a cópia em cache.",
+  "causes": [
+   "Requisição com If-None-Match ou If-Modified-Since."
+  ],
+  "next_steps": [
+   "Remova os headers condicionais para receber o conteúdo completo."
+  ]
+ },
+ {
+  "code": 305,
+  "name": "Use Proxy",
+  "official": true,
+  "source": null,
+  "explanation": "Obsoleto: o recurso deveria ser acessado via proxy.",
+  "meaning": "Não é mais usado por razões de segurança.",
+  "causes": [
+   "Servidor legado."
+  ],
+  "next_steps": [
+   "Ignore ou configure o proxy manualmente se for o caso."
+  ]
+ },
+ {
+  "code": 307,
+  "name": "Temporary Redirect",
+  "official": true,
+  "source": null,
+  "explanation": "Redirecionamento temporário que preserva método e corpo.",
+  "meaning": "Diferente do 302, POST continua POST.",
+  "causes": [
+   "Manutenção, balanceamento, http→https."
+  ],
+  "next_steps": [
+   "Confira o header Location."
+  ]
+ },
+ {
+  "code": 308,
+  "name": "Permanent Redirect",
+  "official": true,
+  "source": null,
+  "explanation": "Redirecionamento permanente que preserva método e corpo.",
+  "meaning": "Diferente do 301, POST continua POST.",
+  "causes": [
+   "Rota movida definitivamente."
+  ],
+  "next_steps": [
+   "Atualize a URL para o valor de Location."
+  ]
+ },
+ {
+  "code": 400,
+  "name": "Bad Request",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor não conseguiu entender a requisição por um problema do lado do cliente.",
+  "meaning": "A requisição tem algo malformado ou inválido.",
+  "causes": [
+   "JSON/XML malformado.",
+   "Parâmetro obrigatório ausente ou com tipo errado.",
+   "Content-Type incompatível com o corpo.",
+   "Header inválido ou grande demais."
+  ],
+  "next_steps": [
+   "Leia a mensagem de erro no corpo; muitas APIs dizem qual campo falhou.",
+   "Valide o corpo (botão Formatar).",
+   "Confira Content-Type e a documentação da API."
+  ]
+ },
+ {
+  "code": 401,
+  "name": "Unauthorized",
+  "official": true,
+  "source": null,
+  "explanation": "A requisição não tem credenciais válidas de autenticação.",
+  "meaning": "É preciso se autenticar (ou reautenticar) para acessar o recurso.",
+  "causes": [
+   "Token ausente, expirado ou inválido.",
+   "Esquema errado (Basic x Bearer).",
+   "Header Authorization removido em redirecionamento para outro host."
+  ],
+  "next_steps": [
+   "Confira a aba Auth e o header WWW-Authenticate da resposta.",
+   "Gere um novo token.",
+   "Verifique se o ambiente (dev/prod) corresponde à credencial."
+  ]
+ },
+ {
+  "code": 402,
+  "name": "Payment Required",
+  "official": true,
+  "source": null,
+  "explanation": "Reservado; algumas APIs usam para indicar pagamento/quota necessária.",
+  "meaning": "Uso varia conforme a API.",
+  "causes": [
+   "Plano expirado ou cota paga esgotada."
+  ],
+  "next_steps": [
+   "Verifique a conta/plano no provedor da API."
+  ]
+ },
+ {
+  "code": 403,
+  "name": "Forbidden",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor entendeu a requisição, mas recusa autorizá-la.",
+  "meaning": "Você está identificado, mas não tem permissão — ou o acesso é bloqueado por regra.",
+  "causes": [
+   "Usuário sem permissão/escopo.",
+   "Bloqueio por IP, WAF ou CORS no servidor.",
+   "Token com escopos insuficientes."
+  ],
+  "next_steps": [
+   "Verifique permissões e escopos do token.",
+   "Teste a partir de outra rede se houver bloqueio por IP.",
+   "Leia o corpo; WAFs costumam identificar a regra."
+  ]
+ },
+ {
+  "code": 404,
+  "name": "Not Found",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor não encontrou o recurso solicitado.",
+  "meaning": "A URL não corresponde a nenhum recurso (ou o servidor prefere não revelar que ele existe).",
+  "causes": [
+   "Endpoint incorreto.",
+   "Identificador inexistente.",
+   "Rota não implementada.",
+   "Recurso removido.",
+   "Versão da API errada no caminho."
+  ],
+  "next_steps": [
+   "Conferir a URL (inclusive barras e maiúsculas).",
+   "Validar os parâmetros enviados.",
+   "Verificar a documentação da API e o ambiente selecionado."
+  ]
+ },
+ {
+  "code": 405,
+  "name": "Method Not Allowed",
+  "official": true,
+  "source": null,
+  "explanation": "O método HTTP não é aceito para esse recurso.",
+  "meaning": "O recurso existe, mas não aceita esse método.",
+  "causes": [
+   "Usar POST onde só há GET (ou vice-versa).",
+   "Rota configurada só para alguns métodos."
+  ],
+  "next_steps": [
+   "Confira o header Allow da resposta, que lista os métodos aceitos."
+  ]
+ },
+ {
+  "code": 406,
+  "name": "Not Acceptable",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor não consegue produzir uma resposta no formato pedido pelo header Accept.",
+  "meaning": "Conflito de negociação de conteúdo.",
+  "causes": [
+   "Accept muito restritivo (ex.: application/xml numa API só JSON)."
+  ],
+  "next_steps": [
+   "Ajuste ou remova o header Accept."
+  ]
+ },
+ {
+  "code": 407,
+  "name": "Proxy Authentication Required",
+  "official": true,
+  "source": null,
+  "explanation": "O proxy exige autenticação.",
+  "meaning": "Semelhante ao 401, mas a exigência vem do proxy.",
+  "causes": [
+   "Proxy corporativo sem credenciais configuradas."
+  ],
+  "next_steps": [
+   "Configure usuário e senha do proxy em Settings → Proxy."
+  ]
+ },
+ {
+  "code": 408,
+  "name": "Request Timeout",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor desistiu de esperar a requisição completa.",
+  "meaning": "O cliente demorou para enviar dados.",
+  "causes": [
+   "Upload lento, conexão instável, corpo grande."
+  ],
+  "next_steps": [
+   "Tente novamente; verifique a rede e o tamanho do corpo."
+  ]
+ },
+ {
+  "code": 409,
+  "name": "Conflict",
+  "official": true,
+  "source": null,
+  "explanation": "A requisição conflita com o estado atual do recurso.",
+  "meaning": "Ex.: registro duplicado ou edição concorrente.",
+  "causes": [
+   "Chave única já existente.",
+   "Versão desatualizada (controle otimista)."
+  ],
+  "next_steps": [
+   "Leia o corpo para detalhes.",
+   "Busque o estado atual do recurso e reenvie."
+  ]
+ },
+ {
+  "code": 410,
+  "name": "Gone",
+  "official": true,
+  "source": null,
+  "explanation": "O recurso existia, mas foi removido definitivamente.",
+  "meaning": "Diferente do 404, a remoção é intencional e permanente.",
+  "causes": [
+   "Endpoint descontinuado, registro apagado."
+  ],
+  "next_steps": [
+   "Procure a versão nova da API ou o recurso substituto."
+  ]
+ },
+ {
+  "code": 411,
+  "name": "Length Required",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor exige o header Content-Length.",
+  "meaning": "Transferência chunked não aceita.",
+  "causes": [
+   "Corpo enviado em streaming sem tamanho."
+  ],
+  "next_steps": [
+   "Envie o corpo com tamanho conhecido (o motor calcula Content-Length para corpos em memória e arquivos)."
+  ]
+ },
+ {
+  "code": 412,
+  "name": "Precondition Failed",
+  "official": true,
+  "source": null,
+  "explanation": "Uma pré-condição dos headers (If-Match, If-Unmodified-Since...) não foi atendida.",
+  "meaning": "O recurso mudou desde a versão que o cliente conhecia.",
+  "causes": [
+   "ETag desatualizada em If-Match."
+  ],
+  "next_steps": [
+   "Obtenha a versão atual (GET) e use a nova ETag."
+  ]
+ },
+ {
+  "code": 413,
+  "name": "Content Too Large",
+  "official": true,
+  "source": null,
+  "explanation": "O corpo da requisição é maior do que o servidor aceita.",
+  "meaning": "Limite de tamanho do servidor ou do proxy.",
+  "causes": [
+   "Upload grande, limite de proxy reverso (ex.: nginx client_max_body_size)."
+  ],
+  "next_steps": [
+   "Reduza o arquivo/corpo ou peça aumento do limite."
+  ]
+ },
+ {
+  "code": 414,
+  "name": "URI Too Long",
+  "official": true,
+  "source": null,
+  "explanation": "A URL é longa demais para o servidor.",
+  "meaning": "Excesso de parâmetros na query.",
+  "causes": [
+   "Muitos parâmetros ou valores longos na URL."
+  ],
+  "next_steps": [
+   "Mova dados para o corpo (POST) se a API permitir."
+  ]
+ },
+ {
+  "code": 415,
+  "name": "Unsupported Media Type",
+  "official": true,
+  "source": null,
+  "explanation": "O formato do corpo (Content-Type) não é suportado.",
+  "meaning": "O servidor não sabe interpretar o corpo enviado.",
+  "causes": [
+   "Content-Type ausente ou errado (ex.: text/plain para JSON).",
+   "Charset ou codificação não aceitos."
+  ],
+  "next_steps": [
+   "Ajuste o Content-Type e o tipo de body na aba Body."
+  ]
+ },
+ {
+  "code": 416,
+  "name": "Range Not Satisfiable",
+  "official": true,
+  "source": null,
+  "explanation": "O intervalo pedido no header Range não existe no recurso.",
+  "meaning": "Ex.: pedir bytes além do tamanho do arquivo.",
+  "causes": [
+   "Range incorreto."
+  ],
+  "next_steps": [
+   "Remova ou corrija o header Range."
+  ]
+ },
+ {
+  "code": 417,
+  "name": "Expectation Failed",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor não pode atender ao header Expect.",
+  "meaning": "Geralmente relacionado a Expect: 100-continue.",
+  "causes": [
+   "Expect não suportado pelo servidor/proxy."
+  ],
+  "next_steps": [
+   "Remova o header Expect."
+  ]
+ },
+ {
+  "code": 418,
+  "name": "I'm a teapot",
+  "official": true,
+  "source": null,
+  "explanation": "Código humorístico (RFC 2324) reservado; algumas APIs usam para recusar requisições.",
+  "meaning": "Uso definido pela API.",
+  "causes": [
+   "Easter egg ou bloqueio intencional."
+  ],
+  "next_steps": [
+   "Leia o corpo e a documentação da API."
+  ]
+ },
+ {
+  "code": 419,
+  "name": "Page Expired",
+  "official": false,
+  "source": "Laravel",
+  "explanation": "Laravel: o token CSRF expirou ou é inválido.",
+  "meaning": "Comum em formulários de aplicações Laravel.",
+  "causes": [
+   "Token CSRF ausente/expirado.",
+   "Sessão expirada."
+  ],
+  "next_steps": [
+   "Obtenha um novo token CSRF e o cookie de sessão."
+  ]
+ },
+ {
+  "code": 421,
+  "name": "Misdirected Request",
+  "official": true,
+  "source": null,
+  "explanation": "A requisição chegou a um servidor que não pode respondê-la.",
+  "meaning": "Comum com HTTP/2 e conexões reaproveitadas para outro host.",
+  "causes": [
+   "Certificado/SNI compartilhado entre domínios."
+  ],
+  "next_steps": [
+   "Tente novamente; se persistir, force HTTP/1.1 em Settings."
+  ]
+ },
+ {
+  "code": 422,
+  "name": "Unprocessable Content",
+  "official": true,
+  "source": null,
+  "explanation": "O formato está correto, mas o conteúdo não passou na validação.",
+  "meaning": "A sintaxe é válida, mas os dados não fazem sentido para a regra de negócio.",
+  "causes": [
+   "Campo com valor inválido (data, e-mail, CPF).",
+   "Regras de negócio violadas."
+  ],
+  "next_steps": [
+   "Leia a lista de erros de validação no corpo e corrija os campos."
+  ]
+ },
+ {
+  "code": 423,
+  "name": "Locked",
+  "official": true,
+  "source": null,
+  "explanation": "WebDAV: o recurso está bloqueado.",
+  "meaning": "Outra operação mantém o recurso travado.",
+  "causes": [
+   "Lock ativo no recurso."
+  ],
+  "next_steps": [
+   "Aguarde ou libere o lock."
+  ]
+ },
+ {
+  "code": 424,
+  "name": "Failed Dependency",
+  "official": true,
+  "source": null,
+  "explanation": "WebDAV: a operação falhou porque outra da qual dependia falhou.",
+  "meaning": "Falha em cascata.",
+  "causes": [
+   "Operação anterior falhou."
+  ],
+  "next_steps": [
+   "Verifique a operação de que esta dependia."
+  ]
+ },
+ {
+  "code": 425,
+  "name": "Too Early",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor não quer processar uma requisição que pode ser repetida (TLS early data).",
+  "meaning": "Risco de replay.",
+  "causes": [
+   "Requisição enviada em 0-RTT."
+  ],
+  "next_steps": [
+   "Reenvie a requisição normalmente."
+  ]
+ },
+ {
+  "code": 426,
+  "name": "Upgrade Required",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor exige outro protocolo (ex.: TLS ou HTTP/2).",
+  "meaning": "Veja o header Upgrade.",
+  "causes": [
+   "Endpoint só aceita versão mais nova do protocolo."
+  ],
+  "next_steps": [
+   "Use https:// ou ajuste a versão HTTP em Settings."
+  ]
+ },
+ {
+  "code": 428,
+  "name": "Precondition Required",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor exige requisição condicional (If-Match).",
+  "meaning": "Proteção contra atualização perdida.",
+  "causes": [
+   "PUT/PATCH sem If-Match."
+  ],
+  "next_steps": [
+   "Obtenha a ETag (GET) e envie If-Match."
+  ]
+ },
+ {
+  "code": 429,
+  "name": "Too Many Requests",
+  "official": true,
+  "source": null,
+  "explanation": "Muitas requisições em pouco tempo (limite de taxa).",
+  "meaning": "Você foi temporariamente limitado.",
+  "causes": [
+   "Rate limit da API ou do WAF.",
+   "Loop ou retries agressivos."
+  ],
+  "next_steps": [
+   "Respeite o header Retry-After.",
+   "Reduza a frequência ou peça aumento de cota."
+  ]
+ },
+ {
+  "code": 431,
+  "name": "Request Header Fields Too Large",
+  "official": true,
+  "source": null,
+  "explanation": "Os headers (ou um deles) são grandes demais.",
+  "meaning": "Muitas vezes por cookies acumulados.",
+  "causes": [
+   "Cookie enorme, token JWT muito grande."
+  ],
+  "next_steps": [
+   "Remova cookies/headers desnecessários."
+  ]
+ },
+ {
+  "code": 440,
+  "name": "Login Time-out",
+  "official": false,
+  "source": "Microsoft IIS",
+  "explanation": "IIS: a sessão do cliente expirou.",
+  "meaning": "É preciso autenticar novamente.",
+  "causes": [
+   "Sessão expirada."
+  ],
+  "next_steps": [
+   "Faça login novamente."
+  ]
+ },
+ {
+  "code": 444,
+  "name": "No Response",
+  "official": false,
+  "source": "nginx",
+  "explanation": "nginx: o servidor fechou a conexão sem responder (aparece em logs).",
+  "meaning": "Normalmente o cliente vê erro de conexão, não este código.",
+  "causes": [
+   "Regra do nginx para bloquear requisições."
+  ],
+  "next_steps": [
+   "Verifique regras de bloqueio do nginx."
+  ]
+ },
+ {
+  "code": 451,
+  "name": "Unavailable For Legal Reasons",
+  "official": true,
+  "source": null,
+  "explanation": "O recurso está indisponível por motivo legal.",
+  "meaning": "Censura, ordem judicial ou restrição geográfica.",
+  "causes": [
+   "Bloqueio legal na região."
+  ],
+  "next_steps": [
+   "Consulte o provedor; teste a partir de outra região, se permitido."
+  ]
+ },
+ {
+  "code": 494,
+  "name": "Request Header Too Large",
+  "official": false,
+  "source": "nginx",
+  "explanation": "nginx: headers da requisição grandes demais.",
+  "meaning": "Equivalente ao 431.",
+  "causes": [
+   "Cookies/headers enormes."
+  ],
+  "next_steps": [
+   "Reduza headers e cookies."
+  ]
+ },
+ {
+  "code": 495,
+  "name": "SSL Certificate Error",
+  "official": false,
+  "source": "nginx",
+  "explanation": "nginx: o certificado de cliente é inválido.",
+  "meaning": "Falha no mTLS.",
+  "causes": [
+   "Certificado de cliente inválido ou não confiável."
+  ],
+  "next_steps": [
+   "Confira o certificado de cliente em Settings → TLS."
+  ]
+ },
+ {
+  "code": 496,
+  "name": "SSL Certificate Required",
+  "official": false,
+  "source": "nginx",
+  "explanation": "nginx: o servidor exige certificado de cliente.",
+  "meaning": "Falta o certificado do mTLS.",
+  "causes": [
+   "mTLS sem certificado configurado."
+  ],
+  "next_steps": [
+   "Configure o certificado de cliente em Settings → TLS."
+  ]
+ },
+ {
+  "code": 497,
+  "name": "HTTP Request Sent to HTTPS Port",
+  "official": false,
+  "source": "nginx",
+  "explanation": "nginx: requisição http:// enviada para porta HTTPS.",
+  "meaning": "Esquema errado.",
+  "causes": [
+   "URL com http:// numa porta TLS."
+  ],
+  "next_steps": [
+   "Use https:// na URL."
+  ]
+ },
+ {
+  "code": 499,
+  "name": "Client Closed Request",
+  "official": false,
+  "source": "nginx",
+  "explanation": "nginx: o cliente fechou a conexão antes da resposta (aparece em logs).",
+  "meaning": "Normalmente o cliente vê cancelamento/timeout.",
+  "causes": [
+   "Cancelamento ou timeout do cliente."
+  ],
+  "next_steps": [
+   "Aumente o timeout do cliente se a operação for lenta."
+  ]
+ },
+ {
+  "code": 500,
+  "name": "Internal Server Error",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor encontrou um erro inesperado ao processar a requisição.",
+  "meaning": "Falha do lado do servidor; a requisição pode estar correta.",
+  "causes": [
+   "Exceção não tratada no código da API.",
+   "Falha em banco de dados ou serviço interno.",
+   "Dado de entrada que dispara um bug no servidor."
+  ],
+  "next_steps": [
+   "Leia o corpo e headers (às vezes trazem um id de correlação).",
+   "Tente uma requisição mínima para isolar o campo que causa o erro.",
+   "Reporte aos responsáveis pela API com horário e id da requisição."
+  ]
+ },
+ {
+  "code": 501,
+  "name": "Not Implemented",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor não suporta a funcionalidade necessária (geralmente o método).",
+  "meaning": "O método não é reconhecido pelo servidor.",
+  "causes": [
+   "Método personalizado ou pouco comum não implementado."
+  ],
+  "next_steps": [
+   "Confira o método e a documentação."
+  ]
+ },
+ {
+  "code": 502,
+  "name": "Bad Gateway",
+  "official": true,
+  "source": null,
+  "explanation": "Um gateway/proxy recebeu uma resposta inválida do servidor de destino.",
+  "meaning": "O intermediário funciona, mas o serviço por trás dele falhou.",
+  "causes": [
+   "Aplicação fora do ar atrás do proxy reverso.",
+   "Resposta malformada do upstream.",
+   "Reinício/deploy em andamento."
+  ],
+  "next_steps": [
+   "Tente novamente em instantes.",
+   "Verifique a saúde do serviço de destino."
+  ]
+ },
+ {
+  "code": 503,
+  "name": "Service Unavailable",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor está temporariamente indisponível.",
+  "meaning": "Sobrecarga ou manutenção.",
+  "causes": [
+   "Manutenção programada.",
+   "Sobrecarga ou limite de capacidade.",
+   "Dependência fora do ar."
+  ],
+  "next_steps": [
+   "Respeite o header Retry-After.",
+   "Tente novamente mais tarde."
+  ]
+ },
+ {
+  "code": 504,
+  "name": "Gateway Timeout",
+  "official": true,
+  "source": null,
+  "explanation": "O gateway/proxy não recebeu resposta a tempo do servidor de destino.",
+  "meaning": "O serviço por trás do proxy demorou demais.",
+  "causes": [
+   "Consulta lenta no servidor.",
+   "Timeout curto no proxy reverso."
+  ],
+  "next_steps": [
+   "Tente novamente; reduza o volume da requisição.",
+   "Verifique a lentidão no serviço de destino."
+  ]
+ },
+ {
+  "code": 505,
+  "name": "HTTP Version Not Supported",
+  "official": true,
+  "source": null,
+  "explanation": "O servidor não suporta a versão do HTTP usada.",
+  "meaning": "Incompatibilidade de protocolo.",
+  "causes": [
+   "Forçar HTTP/2 num servidor só HTTP/1.1."
+  ],
+  "next_steps": [
+   "Use Automático ou HTTP/1.1 em Settings."
+  ]
+ },
+ {
+  "code": 506,
+  "name": "Variant Also Negotiates",
+  "official": true,
+  "source": null,
+  "explanation": "Erro de configuração na negociação de conteúdo do servidor.",
+  "meaning": "Raro.",
+  "causes": [
+   "Configuração circular de negociação."
+  ],
+  "next_steps": [
+   "Reporte ao administrador do servidor."
+  ]
+ },
+ {
+  "code": 507,
+  "name": "Insufficient Storage",
+  "official": true,
+  "source": null,
+  "explanation": "WebDAV: o servidor não tem espaço para concluir a operação.",
+  "meaning": "Falta de armazenamento.",
+  "causes": [
+   "Disco/cota cheios."
+  ],
+  "next_steps": [
+   "Libere espaço ou contate o administrador."
+  ]
+ },
+ {
+  "code": 508,
+  "name": "Loop Detected",
+  "official": true,
+  "source": null,
+  "explanation": "WebDAV: o servidor detectou um laço infinito.",
+  "meaning": "Raro.",
+  "causes": [
+   "Vínculos circulares."
+  ],
+  "next_steps": [
+   "Reporte ao administrador do servidor."
+  ]
+ },
+ {
+  "code": 509,
+  "name": "Bandwidth Limit Exceeded",
+  "official": false,
+  "source": "Apache/cPanel",
+  "explanation": "Hospedagem: limite de banda excedido.",
+  "meaning": "Cota de tráfego do servidor esgotada.",
+  "causes": [
+   "Plano de hospedagem esgotado."
+  ],
+  "next_steps": [
+   "Contate o provedor de hospedagem."
+  ]
+ },
+ {
+  "code": 510,
+  "name": "Not Extended",
+  "official": true,
+  "source": null,
+  "explanation": "Extensões adicionais são necessárias para atender a requisição.",
+  "meaning": "Obsoleto/raro.",
+  "causes": [
+   "Política do servidor."
+  ],
+  "next_steps": [
+   "Consulte a documentação do servidor."
+  ]
+ },
+ {
+  "code": 511,
+  "name": "Network Authentication Required",
+  "official": true,
+  "source": null,
+  "explanation": "É preciso autenticar-se na rede (ex.: portal cativo de Wi-Fi).",
+  "meaning": "A resposta vem da rede, não da API.",
+  "causes": [
+   "Wi-Fi de hotel/aeroporto, portal corporativo."
+  ],
+  "next_steps": [
+   "Faça login no portal da rede pelo navegador."
+  ]
+ },
+ {
+  "code": 520,
+  "name": "Web Server Returned an Unknown Error",
+  "official": false,
+  "source": "Cloudflare",
+  "explanation": "Cloudflare: o servidor de origem retornou uma resposta vazia ou inesperada.",
+  "meaning": "Problema na origem, não na Cloudflare.",
+  "causes": [
+   "Origem fechou a conexão ou respondeu algo inválido."
+  ],
+  "next_steps": [
+   "Verifique os logs do servidor de origem."
+  ]
+ },
+ {
+  "code": 521,
+  "name": "Web Server Is Down",
+  "official": false,
+  "source": "Cloudflare",
+  "explanation": "Cloudflare: a origem recusou a conexão.",
+  "meaning": "O servidor de origem está fora do ar ou bloqueando a Cloudflare.",
+  "causes": [
+   "Serviço parado, firewall bloqueando IPs da Cloudflare."
+  ],
+  "next_steps": [
+   "Verifique se a origem está no ar e acessível."
+  ]
+ },
+ {
+  "code": 522,
+  "name": "Connection Timed Out",
+  "official": false,
+  "source": "Cloudflare",
+  "explanation": "Cloudflare: tempo esgotado ao conectar à origem.",
+  "meaning": "A origem não respondeu à conexão TCP.",
+  "causes": [
+   "Origem sobrecarregada ou inacessível."
+  ],
+  "next_steps": [
+   "Verifique rede e firewall da origem."
+  ]
+ },
+ {
+  "code": 523,
+  "name": "Origin Is Unreachable",
+  "official": false,
+  "source": "Cloudflare",
+  "explanation": "Cloudflare: não foi possível alcançar a origem.",
+  "meaning": "Problema de rota/DNS da origem.",
+  "causes": [
+   "DNS da origem errado."
+  ],
+  "next_steps": [
+   "Confira os registros DNS da origem."
+  ]
+ },
+ {
+  "code": 524,
+  "name": "A Timeout Occurred",
+  "official": false,
+  "source": "Cloudflare",
+  "explanation": "Cloudflare: a origem conectou, mas não respondeu a tempo (100 s).",
+  "meaning": "Processamento lento na origem.",
+  "causes": [
+   "Operação demorada no servidor."
+  ],
+  "next_steps": [
+   "Otimize a operação ou use processamento assíncrono."
+  ]
+ },
+ {
+  "code": 525,
+  "name": "SSL Handshake Failed",
+  "official": false,
+  "source": "Cloudflare",
+  "explanation": "Cloudflare: falha na negociação TLS com a origem.",
+  "meaning": "Problema de TLS entre Cloudflare e origem.",
+  "causes": [
+   "Certificado/cifra incompatível na origem."
+  ],
+  "next_steps": [
+   "Revise a configuração TLS da origem."
+  ]
+ },
+ {
+  "code": 526,
+  "name": "Invalid SSL Certificate",
+  "official": false,
+  "source": "Cloudflare",
+  "explanation": "Cloudflare: certificado da origem inválido.",
+  "meaning": "A Cloudflare não confia no certificado da origem.",
+  "causes": [
+   "Certificado expirado ou autoassinado na origem."
+  ],
+  "next_steps": [
+   "Renove/instale um certificado válido na origem."
+  ]
+ },
+ {
+  "code": 529,
+  "name": "Site Is Overloaded",
+  "official": false,
+  "source": "Qualys/outros",
+  "explanation": "Serviço sobrecarregado (usado por alguns provedores).",
+  "meaning": "Excesso de carga.",
+  "causes": [
+   "Sobrecarga."
+  ],
+  "next_steps": [
+   "Tente novamente mais tarde."
+  ]
+ },
+ {
+  "code": 530,
+  "name": "Origin DNS Error",
+  "official": false,
+  "source": "Cloudflare",
+  "explanation": "Cloudflare: erro relacionado à origem (acompanhado de um erro 1xxx no corpo).",
+  "meaning": "Veja o código 1xxx no corpo.",
+  "causes": [
+   "Configuração do site na Cloudflare."
+  ],
+  "next_steps": [
+   "Consulte o código 1xxx na documentação da Cloudflare."
+  ]
+ },
+ {
+  "code": 598,
+  "name": "Network Read Timeout Error",
+  "official": false,
+  "source": "Proxies diversos",
+  "explanation": "Alguns proxies: tempo esgotado na leitura da rede.",
+  "meaning": "Timeout no proxy.",
+  "causes": [
+   "Upstream lento."
+  ],
+  "next_steps": [
+   "Tente novamente."
+  ]
+ },
+ {
+  "code": 599,
+  "name": "Network Connect Timeout Error",
+  "official": false,
+  "source": "Proxies diversos",
+  "explanation": "Alguns proxies: tempo esgotado ao conectar.",
+  "meaning": "Timeout de conexão no proxy.",
+  "causes": [
+   "Upstream inacessível."
+  ],
+  "next_steps": [
+   "Tente novamente."
+  ]
+ }
+]

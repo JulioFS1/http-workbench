@@ -1,11 +1,24 @@
 <script lang="ts">
+  import { save } from "@tauri-apps/plugin-dialog";
+  import { writeText } from "@tauri-apps/plugin-clipboard-manager";
   import { wb } from "../lib/state.svelte";
+  import * as api from "../lib/api";
   import { formatBytes, formatMs, statusTone } from "../lib/format";
   import type { ResponseView } from "../lib/bindings/ResponseView";
+  import JsonTreeView from "./JsonTreeView.svelte";
+  import TextView from "./TextView.svelte";
+  import TimelineView from "./TimelineView.svelte";
+  import StatusExplain from "./StatusExplain.svelte";
 
-  type Tab = "body" | "headers" | "cookies" | "sent";
-  let tab = $state<Tab>("body");
+  type Tab = "pretty" | "raw" | "preview" | "headers" | "cookies" | "timeline" | "sent";
+  let tab = $state<Tab>("pretty");
   let elapsed = $state(0);
+  let query = $state("");
+  let current = $state(0);
+  let count = $state(0);
+  let notice = $state<{ text: string; error: boolean } | null>(null);
+  let tree: JsonTreeView | undefined = $state();
+  let lastId: string | null = null;
 
   $effect(() => {
     if (!wb.running) return;
@@ -13,6 +26,82 @@
     return () => clearInterval(t);
   });
 
+  const response = $derived(wb.result?.ok ? wb.result.response : null);
+  const isBinary = $derived(!!response?.body_is_binary);
+  const hasPretty = $derived(response?.pretty.type === "json_tree" || response?.pretty.type === "formatted");
+
+  // Nova resposta: escolhe a aba mais útil e limpa a busca.
+  $effect(() => {
+    if (!response || response.execution_id === lastId) return;
+    lastId = response.execution_id;
+    tab = isBinary ? "preview" : hasPretty || response.pretty.type === "invalid" ? "pretty" : "raw";
+    current = 0;
+    notice = null;
+  });
+
+  // Ao mudar a busca, a aba ou a resposta, volta para a primeira ocorrência.
+  $effect(() => {
+    void query;
+    void tab;
+    void response;
+    current = 0;
+  });
+
+  const searchable = $derived(
+    (tab === "pretty" && hasPretty) || (tab === "raw" && !isBinary && response?.size !== 0) || (tab === "preview" && !!response?.hex_preview && !response.image_data_url),
+  );
+
+  // A contagem vem da visualização montada; só vale se ela aceita busca.
+  const matchCount = $derived(searchable ? count : 0);
+
+  function step(delta: number) {
+    if (matchCount === 0) return;
+    current = (current + delta + matchCount) % matchCount;
+  }
+
+  function onSearchKey(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      step(e.shiftKey ? -1 : 1);
+    } else if (e.key === "Escape") {
+      query = "";
+    }
+  }
+
+  function flash(text: string, error = false) {
+    notice = { text, error };
+    if (!error) setTimeout(() => notice?.text === text && (notice = null), 4000);
+  }
+
+  async function copyRaw(r: ResponseView) {
+    try {
+      await writeText(r.body_text);
+      flash(r.body_truncated ? `Copiado o início do corpo (${formatBytes(r.body_text.length)}). Use Baixar para o conteúdo completo.` : "Corpo bruto copiado.");
+    } catch (e) {
+      flash(`Não foi possível copiar: ${e}`, true);
+    }
+  }
+
+  async function copyFormatted(r: ResponseView) {
+    try {
+      const text = r.pretty.type === "formatted" ? r.pretty.text : await api.formatBody("json", r.body_text);
+      await writeText(text);
+      flash("Corpo formatado copiado.");
+    } catch (e) {
+      flash(`Não foi possível copiar: ${e}`, true);
+    }
+  }
+
+  async function download(r: ResponseView) {
+    try {
+      const path = await save({ title: "Salvar corpo da resposta", defaultPath: r.suggested_file_name });
+      if (!path) return;
+      const written = await api.saveResponseBody(r.execution_id, path);
+      flash(`Salvo em ${path} (${formatBytes(written)}).`);
+    } catch (e) {
+      flash(String(e), true);
+    }
+  }
 </script>
 
 <section class="response">
@@ -33,8 +122,8 @@
         </details>
       {/if}
     </div>
-  {:else}
-    {@const r: ResponseView = wb.result.response}
+  {:else if response}
+    {@const r = response}
     <div class="summary">
       <span class="status {statusTone(r.status)}">{r.status} {r.reason_phrase ?? ""}</span>
       <span><span class="muted">Tempo</span> {formatMs(r.timeline.total_ms)}</span>
@@ -43,22 +132,69 @@
       <span class="muted">{r.http_version}</span>
       {#if r.attempts > 1}<span class="muted">{r.attempts} tentativas</span>{/if}
     </div>
+    <StatusExplain response={r} />
     <div class="final-url"><span class="label">URL final</span><code>{r.final_url}</code>{#if r.redirects.length}<span class="muted"> · {r.redirects.length} redirecionamento(s)</span>{/if}</div>
     <nav class="tabs small">
-      <button class:active={tab === "body"} onclick={() => (tab = "body")}>Corpo</button>
+      {#if !isBinary}
+        <button class:active={tab === "pretty"} onclick={() => (tab = "pretty")}>Pretty</button>
+        <button class:active={tab === "raw"} onclick={() => (tab = "raw")}>Raw</button>
+      {:else}
+        <button class:active={tab === "preview"} onclick={() => (tab = "preview")}>{r.kind === "image" ? "Imagem" : "Binário"}</button>
+      {/if}
       <button class:active={tab === "headers"} onclick={() => (tab = "headers")}>Headers ({r.headers.length})</button>
       <button class:active={tab === "cookies"} onclick={() => (tab = "cookies")}>Cookies ({r.cookies.length})</button>
+      <button class:active={tab === "timeline"} onclick={() => (tab = "timeline")}>Timeline</button>
       <button class:active={tab === "sent"} onclick={() => (tab = "sent")}>Enviado</button>
     </nav>
-    <div class="tab-body">
-      {#if tab === "body"}
-        {#if r.body_is_binary}
-          <p class="hint">Conteúdo binário ({formatBytes(r.size)}). Visualização e download chegam na Etapa 4.</p>
-        {:else if r.size === 0}
-          <p class="hint">Resposta sem corpo.</p>
+    {#if tab === "pretty" || tab === "raw" || tab === "preview"}
+      <div class="body-tools">
+        {#if searchable}
+          <input class="search small" placeholder="Buscar no corpo" bind:value={query} onkeydown={onSearchKey} aria-label="Buscar no corpo" />
+          <span class="muted count">{query ? (matchCount ? `${current + 1} de ${matchCount >= 10000 ? "10000+" : matchCount}` : "nenhuma ocorrência") : ""}</span>
+          <button class="icon" disabled={!matchCount} onclick={() => step(-1)} title="Anterior (Shift+Enter)">↑</button>
+          <button class="icon" disabled={!matchCount} onclick={() => step(1)} title="Próxima (Enter)">↓</button>
+        {/if}
+        {#if tab === "pretty" && r.pretty.type === "json_tree"}
+          <button class="link" onclick={() => tree?.expandAll()}>Expandir tudo</button>
+          <button class="link" onclick={() => tree?.collapseAll()}>Recolher tudo</button>
+        {/if}
+        <span class="spacer"></span>
+        {#if !isBinary && r.size > 0}
+          <button class="small-btn" onclick={() => copyRaw(r)}>{r.body_truncated ? "Copiar início" : "Copiar bruto"}</button>
+          <button class="small-btn" disabled={!hasPretty} onclick={() => copyFormatted(r)}>Copiar formatado</button>
+        {/if}
+        <button class="small-btn" disabled={r.size === 0} onclick={() => download(r)}>Baixar ({formatBytes(r.size)})</button>
+      </div>
+      {#if notice}<p class={notice.error ? "err notice" : "muted notice"}>{notice.text}</p>{/if}
+    {/if}
+    <div class="tab-body" class:fill={tab === "pretty" || tab === "raw" || tab === "preview"}>
+      {#if r.size === 0 && (tab === "pretty" || tab === "raw")}
+        <p class="hint">Resposta sem corpo.</p>
+      {:else if tab === "pretty"}
+        {#if r.pretty.type === "json_tree"}
+          <JsonTreeView bind:this={tree} root={r.pretty.root} {query} {current} bind:count />
+        {:else if r.pretty.type === "formatted"}
+          <TextView text={r.pretty.text} {query} {current} bind:count />
+        {:else if r.pretty.type === "invalid"}
+          <p class="warn-inline">{r.pretty.message}</p>
+          <p class="hint">O corpo foi recebido como está; veja a aba Raw.</p>
         {:else}
-          {#if r.body_truncated}<p class="warn-inline">Exibindo apenas o início do corpo ({formatBytes(r.body_text.length)} de {formatBytes(r.size)}).</p>{/if}
-          <pre class="raw mono">{r.body_text}</pre>
+          <p class="hint">{r.pretty.reason}</p>
+        {/if}
+      {:else if tab === "raw"}
+        {#if r.body_truncated}<p class="warn-inline">Exibindo apenas o início do corpo ({formatBytes(r.body_text.length)} de {formatBytes(r.size)}). Use Baixar para o conteúdo completo.</p>{/if}
+        <TextView text={r.body_text} {query} {current} bind:count />
+      {:else if tab === "preview"}
+        {#if r.image_data_url}
+          <div class="image-box"><img src={r.image_data_url} alt="Imagem recebida na resposta" /></div>
+        {:else if r.image_note}
+          <p class="hint">{r.image_note}</p>
+        {:else if r.kind === "pdf"}
+          <p class="hint">Documento PDF ({formatBytes(r.size)}). A pré-visualização de PDF chega na Etapa 5; por enquanto, use Baixar.</p>
+        {/if}
+        {#if r.hex_preview && !r.image_data_url}
+          {#if r.hex_truncated}<p class="warn-inline">Exibindo os primeiros 64 KB em hexadecimal.</p>{/if}
+          <TextView text={r.hex_preview} {query} {current} bind:count />
         {/if}
       {:else if tab === "headers"}
         <table class="plain">
@@ -82,6 +218,8 @@
             {/each}
           </tbody>
         </table>
+      {:else if tab === "timeline"}
+        <TimelineView response={r} />
       {:else}
         <p class="mono">{r.sent.method} {r.sent.url}</p>
         <table class="plain"><tbody>{#each r.sent.headers as h, i (i)}<tr><td class="mono name">{h.name}</td><td class="mono">{h.value}</td></tr>{/each}</tbody></table>
@@ -96,3 +234,19 @@
     </div>
   {/if}
 </section>
+
+<style>
+  .body-tools { display: flex; gap: 6px; align-items: center; padding: 8px 2px 0; flex-wrap: wrap; }
+  .search { width: 240px; }
+  .count { font-size: 12px; }
+  .spacer { flex: 1; }
+  .small-btn { font-size: 12px; padding: 4px 10px; }
+  .notice { margin: 6px 2px 0; font-size: 12.5px; }
+  .tab-body.fill { display: flex; flex-direction: column; overflow: hidden; }
+  .tab-body.fill > :global(.text-view), .tab-body.fill > :global(.tree) { flex: 1; }
+  .image-box { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: 12px;
+    background: repeating-conic-gradient(#222a3c 0% 25%, #1a2132 0% 50%) 50% / 16px 16px; border-radius: var(--radius); }
+  .image-box img { max-width: 100%; image-rendering: auto; }
+  :global(mark) { background: rgba(250, 204, 21, .35); color: inherit; border-radius: 2px; }
+  :global(mark.current) { background: var(--warn); color: #1a1a1a; }
+</style>

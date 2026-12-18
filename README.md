@@ -2,9 +2,10 @@
 
 Ferramenta desktop em Rust para construir, executar, analisar e salvar chamadas HTTP.
 
-> **Estado atual: Etapas 1 a 3 concluídas.** Motor HTTP testado, aplicativo
-> desktop (Tauri 2 + Svelte 5) para construir, executar e cancelar requisições, e
-> importador de comandos cURL.
+> **Estado atual: Etapas 1 a 4 concluídas.** Motor HTTP testado, aplicativo
+> desktop (Tauri 2 + Svelte 5) para construir, executar e cancelar requisições,
+> importador de comandos cURL e análise da resposta (status explicado em
+> português, Pretty/Raw, busca, timeline, imagens, hex e download).
 
 ## Estrutura
 
@@ -17,6 +18,10 @@ crates/
 │       ├── response.rs   # HttpResponse, ResponseBody, Timeline, RedirectHop, SentRequest
 │       ├── error.rs      # ExecutionError { kind, phase, message, details }
 │       ├── validation.rs # erros (bloqueiam) e avisos (informam)
+│       ├── status_codes.rs # base de status em português (data/status_codes.json)
+│       ├── json_tree.rs  # parser JSON fiel: números como texto, ordem e chaves duplicadas
+│       ├── inspect.rs    # tipo do corpo, visualização Pretty, imagem, hex, nome do arquivo
+│       ├── format.rs     # reindentação de JSON/XML preservando os tokens
 │       └── secret.rs     # Secret: nunca aparece em Debug/Display/logs
 ├── workbench-executor/   # Motor: reqwest 0.13 + rustls + tokio
 │   └── src/
@@ -72,6 +77,30 @@ Ctrl+Enter envia; durante a execução o botão Send vira Cancelar.
 
 Depois de alterar modelos no `workbench-core`, regenere os tipos do frontend com
 `npm run bindings` e confira com `npm run check`.
+
+## Analisar a resposta
+
+* **Status:** o código vem com a explicação da base local (categoria, significado,
+  causas comuns e o que fazer). A frase enviada pelo servidor aparece como veio e
+  nunca é substituída; quando difere do nome padrão, isso é indicado. Códigos não
+  oficiais (nginx, Cloudflare...) são marcados com a origem; códigos fora da base
+  recebem a explicação genérica da categoria.
+* **Pretty:** JSON vira uma árvore expansível montada por um parser próprio
+  (`core::json_tree`): números ficam como foram escritos (sem perda de precisão),
+  a ordem das chaves é mantida e chaves duplicadas são sinalizadas. Strings com
+  escapes mostram o texto original e o decodificado. XML é reindentado. Corpos
+  inválidos mostram o erro com linha e coluna; o Raw continua intacto.
+* **Raw:** o texto exatamente como recebido, com números de linha.
+* **Busca** (Pretty, Raw e hex): destaque de todas as ocorrências, Enter/Shift+Enter
+  para navegar; na árvore, os nós recolhidos se abrem até a ocorrência.
+* **Copiar bruto / formatado** e **Baixar**: o download grava o corpo completo,
+  byte a byte, mesmo quando ele passou para arquivo temporário. As 20 respostas mais
+  recentes ficam disponíveis para download.
+* **Imagens** (PNG, JPEG, GIF, WebP, BMP, ICO, AVIF, SVG como `<img>`, sem scripts) e
+  **binários** (dump hexadecimal dos primeiros 64 KB).
+* **Timeline** em cascata com os eventos medidos pelo motor e os redirecionamentos.
+
+As listas grandes são virtualizadas (só as linhas visíveis vão para o DOM).
 
 ## Importar cURL
 
@@ -140,12 +169,18 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
   para PEM.
 * Cada execução cria um cliente novo, então não há reaproveitamento de conexão
   entre execuções.
+* **Limites de visualização:** a interface recebe até 2 MiB de texto do corpo. Acima
+  disso o Raw mostra o início e a Pretty não formata (formatar só o começo geraria
+  um documento incompleto); o download continua completo. A árvore JSON vai até
+  200 mil nós; acima disso a Pretty mostra o texto reindentado. Imagens até 10 MiB.
+* **PDF:** reconhecido, mas a pré-visualização fica para a Etapa 5 (por ora, hex e
+  download).
 * **Segredos e serialização:** `Secret` serializa o valor real, porque o modelo
   trafega entre o motor e a interface. A gravação em disco (Etapa 6) vai trocar os
   segredos por referências ao cofre do sistema.
 
 ## Próximas etapas
 
-4. Base de status HTTP em português e formatação · 5. Preview HTML isolado ·
+5. Preview HTML isolado (e PDF) ·
 6. SQLite, coleções, ambientes/variáveis, histórico, cofre de segredos ·
 7. OAuth 2.0, Digest, mTLS testado ponta a ponta, HAR, exportação.

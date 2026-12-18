@@ -49,3 +49,7 @@ export function asExecutionError(e: unknown): ErrorView {
     attempts: 0,
   };
 }
+
+/** Grava o corpo completo de uma resposta recente; retorna os bytes gravados. */
+export const saveResponseBody = (executionId: string, path: string) =>
+  invoke<number>("save_response_body", { executionId, path });

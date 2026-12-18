@@ -6,7 +6,8 @@
 
 pub mod api;
 
-use api::{AppDefaults, ErrorView, Executions, FileInfo, PreparedView, ResponseView, UrlParts};
+use api::{AppDefaults, ErrorView, Executions, FileInfo, PreparedView, ResponseStore, ResponseView, UrlParts};
+use workbench_core::status_codes::StatusInfo;
 use workbench_core::validation::ValidationReport;
 use workbench_core::{HttpRequest, QueryParam};
 use workbench_executor::Executor;
@@ -63,10 +64,23 @@ fn file_info(path: String) -> Result<FileInfo, String> {
 async fn execute_request(
     executor: tauri::State<'_, Executor>,
     executions: tauri::State<'_, Executions>,
+    store: tauri::State<'_, ResponseStore>,
     execution_id: String,
     request: HttpRequest,
 ) -> Result<ResponseView, ErrorView> {
-    api::execute(&executor, &executions, &execution_id, &request).await
+    api::execute(&executor, &executions, &store, &execution_id, &request).await
+}
+
+/// Grava o corpo completo de uma resposta recente no caminho escolhido pelo
+/// usuário no diálogo de salvar.
+#[tauri::command]
+fn save_response_body(store: tauri::State<'_, ResponseStore>, execution_id: String, path: String) -> Result<u64, String> {
+    store.save_body(&execution_id, &path)
+}
+
+#[tauri::command]
+fn status_codes() -> Vec<StatusInfo> {
+    api::status_codes()
 }
 
 #[tauri::command]
@@ -78,8 +92,10 @@ fn cancel_request(executions: tauri::State<'_, Executions>, execution_id: String
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(Executor::default())
         .manage(Executions::default())
+        .manage(ResponseStore::default())
         .invoke_handler(tauri::generate_handler![
             app_defaults,
             import_curl,
@@ -92,6 +108,8 @@ pub fn run() {
             file_info,
             execute_request,
             cancel_request,
+            save_response_body,
+            status_codes,
         ])
         .run(tauri::generate_context!())
         .expect("falha ao iniciar o HTTP Workbench");

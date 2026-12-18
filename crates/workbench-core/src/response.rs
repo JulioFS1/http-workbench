@@ -97,6 +97,16 @@ impl ResponseBody {
         }
     }
 
+    /// Grava o corpo completo, byte a byte como foi recebido, em `path`.
+    /// Retorna o número de bytes gravados.
+    pub fn save_to(&self, path: &std::path::Path) -> std::io::Result<u64> {
+        match (&self.file, self.complete_in_memory) {
+            (_, true) => std::fs::write(path, &self.head).map(|_| self.head.len() as u64),
+            (Some(src), false) => std::fs::copy(src, path),
+            (None, false) => Err(std::io::Error::other("corpo indisponível")),
+        }
+    }
+
     /// Texto do corpo em memória (UTF-8 com substituição).
     pub fn text_lossy(&self) -> String {
         String::from_utf8_lossy(&self.head).into_owned()

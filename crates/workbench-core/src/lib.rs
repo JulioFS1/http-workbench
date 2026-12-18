@@ -12,9 +12,12 @@
 pub mod error;
 pub mod format;
 pub mod http;
+pub mod inspect;
+pub mod json_tree;
 pub mod request;
 pub mod response;
 pub mod secret;
+pub mod status_codes;
 pub mod validation;
 
 pub use error::{ErrorKind, ExecutionError, Phase};
