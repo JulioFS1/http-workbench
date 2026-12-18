@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { JsonNode } from "./bindings/JsonNode";
 import { ancestors, containersFrom, countNodes, flatten, searchTree } from "./jsonTree";
-import { firstMatchAtLine, highlight, searchLines, segments } from "./search";
+import { firstMatchAtLine, highlight, searchItems, searchLines, segments } from "./search";
 
 const num = (raw: string): JsonNode => ({ type: "number", raw });
 const str = (raw: string): JsonNode => ({ type: "string", raw, value: JSON.parse(raw) });
@@ -75,5 +75,16 @@ describe("busca em texto", () => {
       { text: "av", match: 0 },
       { text: "e", match: -1 },
     ]);
+  });
+});
+
+describe("busca em PDF", () => {
+  it("encontra trechos por página", () => {
+    const pages = [["Fatura", "Total: R$ 10"], [], ["total geral"]];
+    expect(searchItems(pages, "TOTAL")).toEqual([
+      { page: 0, item: 1 },
+      { page: 2, item: 0 },
+    ]);
+    expect(searchItems(pages, "")).toEqual([]);
   });
 });

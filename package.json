@@ -4,17 +4,19 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "npm run pdfjs-assets && vite",
+    "build": "npm run pdfjs-assets && vite build",
     "check": "svelte-check --tsconfig ./ui/tsconfig.json",
     "test": "vitest run",
     "bindings": "cargo test -p workbench-core -p workbench-importer -p workbench-app --features workbench-core/ts,workbench-importer/ts,workbench-app/ts --quiet",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "pdfjs-assets": "node scripts/copy-pdfjs.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.13.0",
     "@tauri-apps/plugin-clipboard-manager": "~2.3.2",
-    "@tauri-apps/plugin-dialog": "~2.9.0"
+    "@tauri-apps/plugin-dialog": "~2.9.0",
+    "pdfjs-dist": "~6.5.438"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

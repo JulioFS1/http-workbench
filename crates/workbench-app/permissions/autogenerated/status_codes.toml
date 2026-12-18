@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-status-codes"
+description = "Enables the status_codes command without any pre-configured scope."
+commands.allow = ["status_codes"]
+
+[[permission]]
+identifier = "deny-status-codes"
+description = "Denies the status_codes command without any pre-configured scope."
+commands.deny = ["status_codes"]

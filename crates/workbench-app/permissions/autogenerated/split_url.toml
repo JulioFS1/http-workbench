@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-split-url"
+description = "Enables the split_url command without any pre-configured scope."
+commands.allow = ["split_url"]
+
+[[permission]]
+identifier = "deny-split-url"
+description = "Denies the split_url command without any pre-configured scope."
+commands.deny = ["split_url"]

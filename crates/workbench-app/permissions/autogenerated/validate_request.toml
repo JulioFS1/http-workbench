@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-validate-request"
+description = "Enables the validate_request command without any pre-configured scope."
+commands.allow = ["validate_request"]
+
+[[permission]]
+identifier = "deny-validate-request"
+description = "Denies the validate_request command without any pre-configured scope."
+commands.deny = ["validate_request"]

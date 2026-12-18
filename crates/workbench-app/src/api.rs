@@ -177,6 +177,12 @@ impl ResponseStore {
         }
     }
 
+    /// Aplica `f` à resposta `id`, se ela ainda estiver guardada.
+    pub fn with<T>(&self, id: &str, f: impl FnOnce(&HttpResponse) -> T) -> Option<T> {
+        let items = self.items.lock().ok()?;
+        items.iter().find(|(k, _)| k == id).map(|(_, r)| f(r))
+    }
+
     pub fn contains(&self, id: &str) -> bool {
         self.items.lock().map(|i| i.iter().any(|(k, _)| k == id)).unwrap_or(false)
     }

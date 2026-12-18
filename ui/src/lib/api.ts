@@ -8,6 +8,8 @@ import type { Dialect } from "./bindings/Dialect";
 import type { HttpRequest } from "./bindings/HttpRequest";
 import type { ImportOutcome } from "./bindings/ImportOutcome";
 import type { PreparedView } from "./bindings/PreparedView";
+import type { PreviewOptions } from "./bindings/PreviewOptions";
+import type { PreviewTicket } from "./bindings/PreviewTicket";
 import type { QueryParam } from "./bindings/QueryParam";
 import type { ResponseView } from "./bindings/ResponseView";
 import type { UrlParts } from "./bindings/UrlParts";
@@ -53,3 +55,14 @@ export function asExecutionError(e: unknown): ErrorView {
 /** Grava o corpo completo de uma resposta recente; retorna os bytes gravados. */
 export const saveResponseBody = (executionId: string, path: string) =>
   invoke<number>("save_response_body", { executionId, path });
+
+/** Cria uma pré-visualização isolada (iframe com sandbox) de uma resposta HTML. */
+export const createPreview = (executionId: string, options: PreviewOptions) =>
+  invoke<PreviewTicket>("create_preview", { executionId, options });
+
+/** Abre a pré-visualização numa janela própria, sem acesso aos comandos do app. */
+export const openPreviewWindow = (executionId: string, options: PreviewOptions) =>
+  invoke<void>("open_preview_window", { executionId, options });
+
+/** Bytes de uma resposta PDF (binário, sem base64). */
+export const pdfBytes = (executionId: string) => invoke<ArrayBuffer>("pdf_bytes", { executionId });

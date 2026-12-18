@@ -62,3 +62,24 @@ export function highlight(text: string, query: string): Segment[] {
   const ms = searchLines([text], query);
   return segments(text, 0, ms, 0);
 }
+
+export interface ItemMatch {
+  page: number;
+  item: number;
+}
+
+/**
+ * Procura `query` nos trechos de texto de cada página (como o pdf.js os extrai).
+ * Cada trecho com ocorrência conta uma vez.
+ */
+export function searchItems(pages: readonly (readonly string[])[], query: string, limit = 10_000): ItemMatch[] {
+  const q = query.toLowerCase();
+  if (!q) return [];
+  const out: ItemMatch[] = [];
+  pages.forEach((items, page) => {
+    items.forEach((text, item) => {
+      if (out.length < limit && text.toLowerCase().includes(q)) out.push({ page, item });
+    });
+  });
+  return out;
+}

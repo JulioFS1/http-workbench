@@ -2,10 +2,11 @@
 
 Ferramenta desktop em Rust para construir, executar, analisar e salvar chamadas HTTP.
 
-> **Estado atual: Etapas 1 a 4 concluídas.** Motor HTTP testado, aplicativo
+> **Estado atual: Etapas 1 a 5 concluídas.** Motor HTTP testado, aplicativo
 > desktop (Tauri 2 + Svelte 5) para construir, executar e cancelar requisições,
-> importador de comandos cURL e análise da resposta (status explicado em
-> português, Pretty/Raw, busca, timeline, imagens, hex e download).
+> importador de comandos cURL, análise da resposta (status explicado em
+> português, Pretty/Raw, busca, timeline, imagens, hex e download) e
+> pré-visualização isolada de HTML e PDF.
 
 ## Estrutura
 
@@ -22,6 +23,7 @@ crates/
 │       ├── json_tree.rs  # parser JSON fiel: números como texto, ordem e chaves duplicadas
 │       ├── inspect.rs    # tipo do corpo, visualização Pretty, imagem, hex, nome do arquivo
 │       ├── format.rs     # reindentação de JSON/XML preservando os tokens
+│       ├── preview.rs    # regras de segurança do preview HTML (CSP, sandbox, <base>)
 │       └── secret.rs     # Secret: nunca aparece em Debug/Display/logs
 ├── workbench-executor/   # Motor: reqwest 0.13 + rustls + tokio
 │   └── src/
@@ -34,7 +36,7 @@ crates/
 │       └── cookies.rs    # leitura de Set-Cookie
 ├── workbench-importer/   # trait Importer; curl/ (tokenize.rs: Bash/PowerShell/CMD, options.rs, mod.rs)
 ├── workbench-cli/        # binário `workbench` para usar o motor sem interface
-└── workbench-app/        # app Tauri 2: comandos finos (src/lib.rs) sobre src/api.rs
+└── workbench-app/        # app Tauri 2: comandos finos (src/lib.rs) sobre src/api.rs e src/preview.rs
 ui/                       # frontend Svelte 5 + TypeScript (Vite)
 └── src/
     ├── lib/bindings/     # tipos TS GERADOS dos modelos Rust (ts-rs) — não editar
@@ -101,6 +103,41 @@ Depois de alterar modelos no `workbench-core`, regenere os tipos do frontend com
 * **Timeline** em cascata com os eventos medidos pelo motor e os redirecionamentos.
 
 As listas grandes são virtualizadas (só as linhas visíveis vão para o DOM).
+
+## Pré-visualizar HTML e PDF
+
+**HTML (aba Preview).** O documento é servido pelo protocolo próprio `preview://`
+a partir de um token aleatório, com um CSP restritivo (`core::preview::csp`), e
+exibido num `<iframe sandbox>` sem permissões. Por padrão:
+
+* nenhum script roda (sandbox + `script-src 'none'`);
+* formulários, pop-ups, frames, plugins e navegação ficam bloqueados (o CSP do app
+  só aceita frames do `preview://`);
+* nada é carregado da rede: imagens, CSS e fontes externas aparecem vazios.
+
+A opção **Carregar recursos externos** libera imagens, CSS e fontes da internet e
+insere um `<base href>` com a URL final, para os caminhos relativos funcionarem.
+Esses recursos são buscados pelo WebView, não pelo motor HTTP: não usam o proxy,
+os cookies nem as configurações TLS da requisição.
+
+**JavaScript** só roda em **Abrir com JavaScript…**, após um aviso de risco, numa
+janela separada:
+
+* os comandos do app exigem permissão (`build.rs` → `AppManifest`), concedida só à
+  janela principal (`capabilities/default.json`). A janela de preview não tem
+  capability nenhuma: uma chamada ao app recebe "not allowed on window preview-…"
+  (conferido com um script hostil);
+* navegação para fora do `preview://` e novas janelas são negadas;
+* o contexto do navegador é próprio (cookies e armazenamento separados da janela
+  principal, apagados ao reiniciar o app);
+* sem a opção de rede, a janela usa como proxy uma porta local que só fecha as
+  conexões. Assim, nem as conexões antecipadas que o WebView abre ao clicar num link
+  saem da máquina.
+
+**PDF (aba PDF).** Renderizado com o pdf.js (pdfjs-dist 6) em canvas, página a
+página conforme a rolagem, com zoom, seleção de texto e busca. JavaScript de PDF e
+XFA não são executados. As fontes padrão, os mapas de caracteres e os decodificadores
+são servidos localmente (`npm run pdfjs-assets`, executado por `dev` e `build`).
 
 ## Importar cURL
 
@@ -173,14 +210,18 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
   disso o Raw mostra o início e a Pretty não formata (formatar só o começo geraria
   um documento incompleto); o download continua completo. A árvore JSON vai até
   200 mil nós; acima disso a Pretty mostra o texto reindentado. Imagens até 10 MiB.
-* **PDF:** reconhecido, mas a pré-visualização fica para a Etapa 5 (por ora, hex e
-  download).
+* **Preview:** HTML até 20 MiB e PDF até 50 MiB; acima disso, use Baixar. O
+  isolamento da janela com JavaScript foi conferido no WebKitGTK (Linux). No Windows
+  (WebView2) a configuração é a mesma (permissões, pasta de dados e proxy próprios),
+  mas ainda não foi testada lá.
+* **Preview com recursos externos** no painel usa a rede do WebView da janela
+  principal (sem o proxy e o TLS da requisição), e o servidor fica sabendo que o
+  documento foi aberto. Por isso a opção vem desligada e mostra um aviso.
 * **Segredos e serialização:** `Secret` serializa o valor real, porque o modelo
   trafega entre o motor e a interface. A gravação em disco (Etapa 6) vai trocar os
   segredos por referências ao cofre do sistema.
 
 ## Próximas etapas
 
-5. Preview HTML isolado (e PDF) ·
 6. SQLite, coleções, ambientes/variáveis, histórico, cofre de segredos ·
 7. OAuth 2.0, Digest, mTLS testado ponta a ponta, HAR, exportação.

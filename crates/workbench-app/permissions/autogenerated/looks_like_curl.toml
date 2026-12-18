@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-looks-like-curl"
+description = "Enables the looks_like_curl command without any pre-configured scope."
+commands.allow = ["looks_like_curl"]
+
+[[permission]]
+identifier = "deny-looks-like-curl"
+description = "Denies the looks_like_curl command without any pre-configured scope."
+commands.deny = ["looks_like_curl"]

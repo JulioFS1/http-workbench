@@ -9,8 +9,10 @@
   import TextView from "./TextView.svelte";
   import TimelineView from "./TimelineView.svelte";
   import StatusExplain from "./StatusExplain.svelte";
+  import HtmlPreview from "./HtmlPreview.svelte";
+  import PdfView from "./PdfView.svelte";
 
-  type Tab = "pretty" | "raw" | "preview" | "headers" | "cookies" | "timeline" | "sent";
+  type Tab = "html" | "pdf" | "pretty" | "raw" | "preview" | "headers" | "cookies" | "timeline" | "sent";
   let tab = $state<Tab>("pretty");
   let elapsed = $state(0);
   let query = $state("");
@@ -34,7 +36,12 @@
   $effect(() => {
     if (!response || response.execution_id === lastId) return;
     lastId = response.execution_id;
-    tab = isBinary ? "preview" : hasPretty || response.pretty.type === "invalid" ? "pretty" : "raw";
+    tab =
+      response.kind === "html" ? "html"
+      : response.kind === "pdf" ? "pdf"
+      : isBinary ? "preview"
+      : hasPretty || response.pretty.type === "invalid" ? "pretty"
+      : "raw";
     current = 0;
     notice = null;
   });
@@ -48,7 +55,8 @@
   });
 
   const searchable = $derived(
-    (tab === "pretty" && hasPretty) || (tab === "raw" && !isBinary && response?.size !== 0) || (tab === "preview" && !!response?.hex_preview && !response.image_data_url),
+    (tab === "pretty" && hasPretty) || (tab === "raw" && !isBinary && response?.size !== 0) || (tab === "preview" && !!response?.hex_preview && !response.image_data_url) ||
+      tab === "pdf",
   );
 
   // A contagem vem da visualização montada; só vale se ela aceita busca.
@@ -135,18 +143,20 @@
     <StatusExplain response={r} />
     <div class="final-url"><span class="label">URL final</span><code>{r.final_url}</code>{#if r.redirects.length}<span class="muted"> · {r.redirects.length} redirecionamento(s)</span>{/if}</div>
     <nav class="tabs small">
+      {#if r.kind === "html"}<button class:active={tab === "html"} onclick={() => (tab = "html")}>Preview</button>{/if}
+      {#if r.kind === "pdf"}<button class:active={tab === "pdf"} onclick={() => (tab = "pdf")}>PDF</button>{/if}
       {#if !isBinary}
         <button class:active={tab === "pretty"} onclick={() => (tab = "pretty")}>Pretty</button>
         <button class:active={tab === "raw"} onclick={() => (tab = "raw")}>Raw</button>
       {:else}
-        <button class:active={tab === "preview"} onclick={() => (tab = "preview")}>{r.kind === "image" ? "Imagem" : "Binário"}</button>
+        <button class:active={tab === "preview"} onclick={() => (tab = "preview")}>{r.kind === "image" ? "Imagem" : r.kind === "pdf" ? "Hex" : "Binário"}</button>
       {/if}
       <button class:active={tab === "headers"} onclick={() => (tab = "headers")}>Headers ({r.headers.length})</button>
       <button class:active={tab === "cookies"} onclick={() => (tab = "cookies")}>Cookies ({r.cookies.length})</button>
       <button class:active={tab === "timeline"} onclick={() => (tab = "timeline")}>Timeline</button>
       <button class:active={tab === "sent"} onclick={() => (tab = "sent")}>Enviado</button>
     </nav>
-    {#if tab === "pretty" || tab === "raw" || tab === "preview"}
+    {#if tab === "pretty" || tab === "raw" || tab === "preview" || tab === "pdf"}
       <div class="body-tools">
         {#if searchable}
           <input class="search small" placeholder="Buscar no corpo" bind:value={query} onkeydown={onSearchKey} aria-label="Buscar no corpo" />
@@ -167,8 +177,12 @@
       </div>
       {#if notice}<p class={notice.error ? "err notice" : "muted notice"}>{notice.text}</p>{/if}
     {/if}
-    <div class="tab-body" class:fill={tab === "pretty" || tab === "raw" || tab === "preview"}>
-      {#if r.size === 0 && (tab === "pretty" || tab === "raw")}
+    <div class="tab-body" class:fill={["pretty", "raw", "preview", "html", "pdf"].includes(tab)}>
+      {#if tab === "html"}
+        <HtmlPreview response={r} />
+      {:else if tab === "pdf"}
+        {#key r.execution_id}<PdfView executionId={r.execution_id} {query} {current} bind:count />{/key}
+      {:else if r.size === 0 && (tab === "pretty" || tab === "raw")}
         <p class="hint">Resposta sem corpo.</p>
       {:else if tab === "pretty"}
         {#if r.pretty.type === "json_tree"}
@@ -189,8 +203,6 @@
           <div class="image-box"><img src={r.image_data_url} alt="Imagem recebida na resposta" /></div>
         {:else if r.image_note}
           <p class="hint">{r.image_note}</p>
-        {:else if r.kind === "pdf"}
-          <p class="hint">Documento PDF ({formatBytes(r.size)}). A pré-visualização de PDF chega na Etapa 5; por enquanto, use Baixar.</p>
         {/if}
         {#if r.hex_preview && !r.image_data_url}
           {#if r.hex_truncated}<p class="warn-inline">Exibindo os primeiros 64 KB em hexadecimal.</p>{/if}

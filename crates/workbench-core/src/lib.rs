@@ -14,6 +14,7 @@ pub mod format;
 pub mod http;
 pub mod inspect;
 pub mod json_tree;
+pub mod preview;
 pub mod request;
 pub mod response;
 pub mod secret;
