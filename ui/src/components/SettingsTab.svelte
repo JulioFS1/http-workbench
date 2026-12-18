@@ -1,7 +1,7 @@
 <script lang="ts">
   import { wb } from "../lib/state.svelte";
   import SecretInput from "./SecretInput.svelte";
-  import type { ProxyMode } from "../lib/bindings/ProxyMode";
+  import ProxyFields from "./ProxyFields.svelte";
   import type { Timeouts } from "../lib/bindings/Timeouts";
 
   const s = $derived(wb.request!.settings);
@@ -11,8 +11,10 @@
     { key: "total_ms", label: "Total da requisição", fallback: 120000 },
   ];
 
-  function setProxyMode(mode: ProxyMode["mode"]) {
-    s.proxy = mode === "custom" ? { mode: "custom", http: null, https: null, auth: null, no_proxy: null } : { mode };
+  type IdentityFormat = "none" | "pem" | "pkcs12";
+  function setIdentity(format: IdentityFormat) {
+    s.tls.client_identity =
+      format === "pem" ? { format: "pem", cert_path: "", key_path: null } : format === "pkcs12" ? { format: "pkcs12", path: "", password: "" } : null;
   }
   function setStatusList(text: string) {
     s.retry.on_status = text.split(/[\s,;]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 100 && n <= 999);
@@ -63,33 +65,28 @@
     <label>CAs adicionais (um caminho PEM/DER por linha)
       <textarea class="mono small-area" value={s.tls.extra_ca_certs.join("\n")} oninput={(e) => (s.tls.extra_ca_certs = lines(e.currentTarget.value))}></textarea>
     </label>
-    <label class="check"><input type="checkbox" checked={s.tls.client_identity !== null} onchange={(e) => (s.tls.client_identity = e.currentTarget.checked ? { format: "pem", cert_path: "", key_path: null } : null)} /> Certificado de cliente (mTLS, PEM)</label>
+    <label>Certificado de cliente (mTLS)
+      <select value={s.tls.client_identity?.format ?? "none"} onchange={(e) => setIdentity(e.currentTarget.value as IdentityFormat)}>
+        <option value="none">Nenhum</option>
+        <option value="pem">PEM (certificado + chave)</option>
+        <option value="pkcs12">PFX / P12</option>
+      </select>
+    </label>
     {#if s.tls.client_identity?.format === "pem"}
       {@const id = s.tls.client_identity}
       <label>Certificado <input class="mono" bind:value={id.cert_path} placeholder="caminho do .pem/.crt" /></label>
       <label>Chave privada <input class="mono" value={id.key_path ?? ""} placeholder="(vazio se estiver no mesmo arquivo)" oninput={(e) => (id.key_path = e.currentTarget.value || null)} /></label>
+    {:else if s.tls.client_identity?.format === "pkcs12"}
+      {@const id = s.tls.client_identity}
+      <label>Arquivo <input class="mono" bind:value={id.path} placeholder="caminho do .pfx/.p12" /></label>
+      <label>Senha <SecretInput bind:value={id.password} placeholder="(vazia se o arquivo não tiver senha)" /></label>
+      <p class="hint">O arquivo é convertido em memória; a senha vai para o cofre ao salvar o modelo.</p>
     {/if}
   </fieldset>
 
   <fieldset>
     <legend>Proxy</legend>
-    <select value={s.proxy.mode} onchange={(e) => setProxyMode(e.currentTarget.value as ProxyMode["mode"])}>
-      <option value="inherit">Configuração global (sistema)</option>
-      <option value="system">Proxy do sistema</option>
-      <option value="direct">Sem proxy (conexão direta)</option>
-      <option value="custom">Personalizado</option>
-    </select>
-    {#if s.proxy.mode === "custom"}
-      {@const p = s.proxy}
-      <label>Para http:// <input class="mono" value={p.http ?? ""} placeholder="http://proxy:3128 ou socks5://host:1080" oninput={(e) => (p.http = e.currentTarget.value || null)} /></label>
-      <label>Para https:// <input class="mono" value={p.https ?? ""} placeholder="http://proxy:3128" oninput={(e) => (p.https = e.currentTarget.value || null)} /></label>
-      <label>Exceções (NO_PROXY) <input class="mono" value={p.no_proxy ?? ""} placeholder="localhost,.interno" oninput={(e) => (p.no_proxy = e.currentTarget.value || null)} /></label>
-      <label class="check"><input type="checkbox" checked={p.auth !== null} onchange={(e) => (p.auth = e.currentTarget.checked ? { username: "", password: "" } : null)} /> Autenticação no proxy</label>
-      {#if p.auth}
-        <label>Usuário <input class="mono" bind:value={p.auth.username} /></label>
-        <label>Senha <SecretInput bind:value={p.auth.password} /></label>
-      {/if}
-    {/if}
+    <ProxyFields bind:proxy={s.proxy} />
   </fieldset>
 
   <fieldset>

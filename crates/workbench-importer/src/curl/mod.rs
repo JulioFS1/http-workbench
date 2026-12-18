@@ -568,7 +568,6 @@ impl Builder {
                 || path.to_ascii_lowercase().ends_with(".pfx");
             if is_p12 {
                 req.settings.tls.client_identity = Some(ClientIdentity::Pkcs12 { path: path.into(), password: Secret::new(password.unwrap_or_default()) });
-                notes.push((ImportSeverity::Warning, Some("--cert"), "Certificados P12/PFX não são suportados pelo backend TLS atual; converta para PEM antes de enviar.".into()));
             } else {
                 req.settings.tls.client_identity = Some(ClientIdentity::Pem { cert_path: path.into(), key_path: self.key.clone().map(Into::into) });
                 if password.is_some() {

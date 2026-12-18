@@ -69,6 +69,17 @@ fn variables(store: Option<&Store>, env: Option<&str>) -> Result<ResolvedVariabl
     }
 }
 
+/// Aplica o proxy global às requisições que "herdam" o proxy. A requisição do
+/// construtor (e o modelo) não muda: isso vale só para a cópia que será executada.
+fn with_global_proxy(store: Option<&Store>, req: &HttpRequest) -> HttpRequest {
+    let mut out = req.clone();
+    if matches!(out.settings.proxy, workbench_core::ProxyMode::Inherit)
+        && let Some(global) = store.and_then(|s| s.global_proxy().ok()) {
+            out.settings.proxy = global.proxy;
+        }
+    out
+}
+
 /// Substitui ocorrências dos valores secretos por uma máscara.
 pub fn mask_secrets(text: &str, secrets: &[String]) -> String {
     let mut out = text.to_string();
@@ -100,7 +111,8 @@ pub fn analyze(store: Option<&Store>, req: &HttpRequest, env: Option<&str>) -> A
             return Analysis { report, prepared: None, variables: used };
         }
     };
-    let (resolved, report) = resolve_and_validate(req, &|n: &str| vars.values.get(n).cloned());
+    let effective = with_global_proxy(store, req);
+    let (resolved, report) = resolve_and_validate(&effective, &|n: &str| vars.values.get(n).cloned());
     let prepared = resolved.ok().map(|r| {
         let mut p = api::prepare(&r);
         p.url = mask_secrets(&p.url, &vars.secret_values);
@@ -128,7 +140,8 @@ pub async fn execute(
     ctx: &ExecContext,
 ) -> Result<ResponseView, ErrorView> {
     let vars = variables(store, ctx.environment_id.as_deref()).map_err(validation_error)?;
-    let (resolved, report) = resolve_and_validate(req, &|n: &str| vars.values.get(n).cloned());
+    let effective = with_global_proxy(store, req);
+    let (resolved, report) = resolve_and_validate(&effective, &|n: &str| vars.values.get(n).cloned());
     let resolved = match resolved {
         Ok(r) => r,
         Err(e) => return Err(validation_error(e.to_string())),
@@ -278,6 +291,30 @@ mod tests {
         assert!(store.list_history("", 10, 0).unwrap().is_empty(), "nada enviado, nada registrado");
         let a = analyze(Some(&store), &req(), None);
         assert!(a.report.has_errors() && a.prepared.is_none());
+    }
+
+    #[tokio::test]
+    async fn inherit_uses_global_proxy() {
+        // O "proxy" é o servidor de teste: recebe a requisição em forma absoluta.
+        let proxy = server().await;
+        let store = Store::open_in_memory(&StaticKey([5; 32])).unwrap();
+        store
+            .set_global_proxy(&ProxyMode::Custom(workbench_core::ProxyConfig { http: Some(proxy), ..Default::default() }))
+            .unwrap();
+        let mut r = HttpRequest::new(Method::Get, "http://destino.invalid/x");
+        r.headers.push(Header::new("X-Token", "via-proxy"));
+        assert_eq!(r.settings.proxy, ProxyMode::Inherit);
+        let v = execute(&Executor::default(), &Executions::default(), &ResponseStore::default(), Some(&store), "1", &r, &ExecContext::default())
+            .await
+            .unwrap();
+        assert_eq!(v.body_text, "token=via-proxy", "passou pelo proxy global");
+
+        // Uma requisição com proxy próprio ignora o global.
+        r.settings.proxy = ProxyMode::Direct;
+        let err = execute(&Executor::default(), &Executions::default(), &ResponseStore::default(), Some(&store), "2", &r, &ExecContext::default())
+            .await
+            .unwrap_err();
+        assert_eq!(err.error.kind, ErrorKind::Dns);
     }
 
     #[test]

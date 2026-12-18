@@ -20,6 +20,8 @@ import type { CollectionTree } from "./bindings/CollectionTree";
 import type { Environment } from "./bindings/Environment";
 import type { ExecContext } from "./bindings/ExecContext";
 import type { Folder } from "./bindings/Folder";
+import type { GlobalProxy } from "./bindings/GlobalProxy";
+import type { ProxyMode } from "./bindings/ProxyMode";
 import type { HistoryDetail } from "./bindings/HistoryDetail";
 import type { HistoryEntry } from "./bindings/HistoryEntry";
 import type { HistorySettings } from "./bindings/HistorySettings";
@@ -139,3 +141,7 @@ export const deleteHistory = (id: string) => invoke<void>("delete_history", { id
 export const clearHistory = () => invoke<void>("clear_history");
 export const historySettings = () => invoke<HistorySettings>("history_settings");
 export const setHistorySettings = (settings: HistorySettings) => invoke<void>("set_history_settings", { settings });
+
+export const globalProxy = () => invoke<GlobalProxy>("global_proxy");
+/** Retorna as credenciais que não puderam ir para o cofre. */
+export const setGlobalProxy = (proxy: ProxyMode) => invoke<string[]>("set_global_proxy", { proxy });

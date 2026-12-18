@@ -41,7 +41,6 @@ pub enum IssueCode {
     InvalidXml,
     FileNotFound,
     Http3Unsupported,
-    Pkcs12Unsupported,
     ProxyUrlInvalid,
     TlsVerificationDisabled,
     NoTimeout,
@@ -344,11 +343,10 @@ fn validate_settings(req: &HttpRequest, r: &mut ValidationReport) {
                 }
             }
         }
-        Some(ClientIdentity::Pkcs12 { .. }) => r.error(
-            IssueCode::Pkcs12Unsupported,
-            "settings.tls",
-            "Certificados PFX/P12 não são suportados pelo backend TLS atual (rustls). Converta para PEM (ex.: openssl pkcs12 -in cert.pfx -out cert.pem -nodes).",
-        ),
+        Some(ClientIdentity::Pkcs12 { path, .. }) if !path.is_file() => {
+            r.error(IssueCode::FileNotFound, "settings.tls", format!("Arquivo PFX/P12 não encontrado: {}", path.display()));
+        }
+        Some(ClientIdentity::Pkcs12 { .. }) => {}
         None => {}
     }
     if let ProxyMode::Custom(p) = &s.proxy {

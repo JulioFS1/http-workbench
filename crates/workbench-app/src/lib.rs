@@ -299,6 +299,8 @@ pub fn run() {
             storage_cmds::clear_history,
             storage_cmds::history_settings,
             storage_cmds::set_history_settings,
+            storage_cmds::global_proxy,
+            storage_cmds::set_global_proxy,
         ])
         .run(tauri::generate_context!())
         .expect("falha ao iniciar o HTTP Workbench");

@@ -15,6 +15,7 @@ pub mod db;
 pub mod environments;
 pub mod history;
 pub mod seal;
+pub mod preferences;
 pub mod vault;
 
 use rusqlite::Connection;
@@ -24,6 +25,7 @@ use vault::{KeyProvider, Vault, VaultStatus};
 
 pub use collections::{Collection, CollectionTree, Folder, ModelSummary, NewModel, SavedModel};
 pub use environments::{Environment, ResolvedVariables, Variable, VariableInput, VariableSet};
+pub use preferences::GlobalProxy;
 pub use history::{HistoryDetail, HistoryEntry, HistoryRecord, HistorySettings};
 
 #[derive(Debug, thiserror::Error)]

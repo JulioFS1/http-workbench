@@ -15,6 +15,7 @@
   import Notices from "./components/Notices.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import FormDialog from "./components/FormDialog.svelte";
+  import PreferencesDialog from "./components/PreferencesDialog.svelte";
   import { errorText } from "./lib/api";
 
   type Tab = "params" | "headers" | "auth" | "body" | "cookies" | "settings";
@@ -85,6 +86,7 @@
     <ResponsePanel />
     </div>
     {#if wb.importText !== null}<ImportDialog />{/if}
+    {#if wb.preferencesOpen}<PreferencesDialog />{/if}
     {#key wb.dialog}{#if wb.dialog}<FormDialog spec={wb.dialog} />{/if}{/key}
   {:else}
     <p class="muted">Carregando…</p>

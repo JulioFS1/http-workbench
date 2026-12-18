@@ -54,6 +54,8 @@
     "allow-delete-history",
     "allow-clear-history",
     "allow-history-settings",
-    "allow-set-history-settings"
+    "allow-set-history-settings",
+    "allow-global-proxy",
+    "allow-set-global-proxy"
   ]
 }

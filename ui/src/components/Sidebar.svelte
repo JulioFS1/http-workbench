@@ -16,6 +16,7 @@
 <aside class="sidebar">
   <nav class="tabs small">
     {#each TABS as t (t.id)}<button class:active={wb.sidebar === t.id} onclick={() => (wb.sidebar = t.id)}>{t.label}</button>{/each}
+    {#if wb.persistent}<button class="icon prefs" onclick={() => (wb.preferencesOpen = true)} title="Preferências (proxy global)">⚙</button>{/if}
   </nav>
   {#if !wb.persistent}
     <p class="err pad">Armazenamento indisponível: nada será salvo nesta sessão. {wb.storage?.error ?? ""}</p>

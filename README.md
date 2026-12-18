@@ -245,8 +245,12 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
 * **CONNECT** é enviado, mas não abre um túnel utilizável (aviso na validação).
 * **HTTP/3**: o suporte do reqwest ainda é instável (exige `--cfg reqwest_unstable`),
   então a validação recusa e explica o motivo.
-* **PFX/P12**: o backend rustls não carrega PKCS#12. A mensagem orienta a converter
-  para PEM.
+* **PFX/P12**: o rustls não lê PKCS#12, então o arquivo é convertido para PEM em
+  memória (`p12-keystore`, Rust puro: PBES2/AES e os legados 3DES/RC2). Nada vai
+  para o disco. Chaves aceitas: RSA, ECDSA P-256/P-384 e Ed25519. Chaves PEM
+  protegidas por senha continuam sem suporte (use PEM sem senha ou PFX).
+* **Proxy global:** as requisições com proxy "Proxy global" usam o proxy das
+  Preferências (⚙ na barra lateral; padrão: proxy do sistema). A senha fica no cofre.
 * Cada execução cria um cliente novo, então não há reaproveitamento de conexão
   entre execuções.
 * **Limites de visualização:** a interface recebe até 2 MiB de texto do corpo. Acima

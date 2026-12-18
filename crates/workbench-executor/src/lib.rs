@@ -23,7 +23,8 @@
 //! * **Redirecionamentos:** segue a semântica de navegadores (301/302/303 em POST
 //!   viram GET; `Authorization` e `Cookie` são removidos ao trocar de host).
 //! * **CONNECT:** é enviado, mas o túnel resultante não é utilizável.
-//! * **HTTP/3** e **PFX/P12** ainda não são suportados (a validação informa).
+//! * **HTTP/3** ainda não é suportado (a validação informa). PFX/P12 é convertido
+//!   para PEM em memória (`tls::pkcs12_to_pem`).
 //! * Cada execução usa um cliente novo, então conexões não são reaproveitadas entre
 //!   execuções (cada medição inclui o custo de conexão).
 

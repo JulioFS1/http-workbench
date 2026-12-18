@@ -5,9 +5,9 @@
 
 use crate::workspace::{self, Persistence, StorageStatus};
 use tauri::State;
-use workbench_core::HttpRequest;
+use workbench_core::{HttpRequest, ProxyMode};
 use workbench_storage::{
-    Collection, CollectionTree, Environment, Folder, HistoryDetail, HistoryEntry, HistorySettings, ModelSummary,
+    Collection, CollectionTree, Environment, Folder, GlobalProxy, HistoryDetail, HistoryEntry, HistorySettings, ModelSummary,
     NewModel, SaveResult, SavedModel, Store, StorageErrorView, VariableInput, VariableSet,
 };
 
@@ -177,4 +177,17 @@ pub fn history_settings(p: State<'_, Persistence>) -> R<HistorySettings> {
 #[tauri::command(async)]
 pub fn set_history_settings(p: State<'_, Persistence>, settings: HistorySettings) -> R<()> {
     Ok(db(&p)?.set_history_settings(&settings)?)
+}
+
+// ---- Preferências ------------------------------------------------------------
+
+#[tauri::command(async)]
+pub fn global_proxy(p: State<'_, Persistence>) -> R<GlobalProxy> {
+    Ok(db(&p)?.global_proxy()?)
+}
+
+/// Retorna as credenciais que não foram gravadas (cofre indisponível).
+#[tauri::command(async)]
+pub fn set_global_proxy(p: State<'_, Persistence>, proxy: ProxyMode) -> R<Vec<String>> {
+    Ok(db(&p)?.set_global_proxy(&proxy)?)
 }

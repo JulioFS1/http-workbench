@@ -47,6 +47,8 @@ const COMMANDS: &[&str] = &[
     "clear_history",
     "history_settings",
     "set_history_settings",
+    "global_proxy",
+    "set_global_proxy",
 ];
 
 fn main() {

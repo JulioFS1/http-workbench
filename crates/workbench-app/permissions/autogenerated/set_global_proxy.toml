@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-global-proxy"
+description = "Enables the set_global_proxy command without any pre-configured scope."
+commands.allow = ["set_global_proxy"]
+
+[[permission]]
+identifier = "deny-set-global-proxy"
+description = "Denies the set_global_proxy command without any pre-configured scope."
+commands.deny = ["set_global_proxy"]

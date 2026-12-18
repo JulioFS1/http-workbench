@@ -86,7 +86,7 @@ pub enum ClientIdentity {
     /// Certificado e chave privada em PEM. Se `key_path` for `None`, a chave deve
     /// estar no mesmo arquivo do certificado.
     Pem { cert_path: PathBuf, key_path: Option<PathBuf> },
-    /// Arquivo PKCS#12 (.pfx/.p12). Não suportado com o backend rustls atual.
+    /// Arquivo PKCS#12 (.pfx/.p12). Convertido para PEM em memória pelo executor.
     Pkcs12 { path: PathBuf, password: Secret },
 }
 

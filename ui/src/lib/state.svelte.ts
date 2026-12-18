@@ -70,6 +70,7 @@ class Workbench {
   historyVersion = $state(0);
   dialog = $state<DialogSpec | null>(null);
   sidebar = $state<SidebarTab>("collections");
+  preferencesOpen = $state(false);
   private blank: HttpRequest | null = null;
 
   /** Há edições no construtor que não estão no modelo salvo. */
