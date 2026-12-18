@@ -1,2 +1,5 @@
 target/
 *.body
+node_modules/
+ui/dist/
+crates/workbench-app/gen/

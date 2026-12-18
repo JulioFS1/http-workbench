@@ -16,7 +16,9 @@ impl ProxyUse {
         match self {
             ProxyUse::None => None,
             ProxyUse::System(Some(p)) => Some(format!("proxy do sistema {}", redact_userinfo(p))),
-            ProxyUse::System(None) => Some("proxy do sistema".into()),
+            // Sem variável de ambiente aplicável não há como saber se um proxy do
+            // sistema operacional foi usado; o erro não é atribuído a um proxy.
+            ProxyUse::System(None) => None,
             ProxyUse::Custom(p) => Some(format!("proxy {}", redact_userinfo(p))),
         }
     }
@@ -72,12 +74,50 @@ fn apply_custom(
     Ok((builder, used))
 }
 
-/// Verificação simplificada de NO_PROXY, apenas para diagnóstico.
+/// Verificação de NO_PROXY (nomes, sufixos de domínio, IPs e faixas CIDR), usada
+/// apenas para diagnóstico: quem decide o roteamento é o motor.
 fn excluded(no_proxy: Option<&str>, url: &url::Url) -> bool {
     let (Some(list), Some(host)) = (no_proxy, url.host_str()) else { return false };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let ip: Option<std::net::IpAddr> = host.parse().ok();
     list.split(',').map(str::trim).filter(|s| !s.is_empty()).any(|rule| {
-        rule == "*" || host == rule.trim_start_matches('.') || host.ends_with(&format!(".{}", rule.trim_start_matches('.')))
+        if rule == "*" {
+            return true;
+        }
+        if let (Some(ip), Some((net, bits))) = (ip, rule.split_once('/')) {
+            return in_cidr(ip, net, bits);
+        }
+        let rule = rule.trim_start_matches('.');
+        host == rule || host.ends_with(&format!(".{rule}"))
     })
+}
+
+fn in_cidr(ip: std::net::IpAddr, net: &str, bits: &str) -> bool {
+    use std::net::IpAddr;
+    let (Ok(net), Ok(bits)) = (net.parse::<IpAddr>(), bits.parse::<u32>()) else { return false };
+    match (ip, net) {
+        (IpAddr::V4(a), IpAddr::V4(n)) if bits <= 32 => {
+            let mask = if bits == 0 { 0 } else { u32::MAX << (32 - bits) };
+            u32::from(a) & mask == u32::from(n) & mask
+        }
+        (IpAddr::V6(a), IpAddr::V6(n)) if bits <= 128 => {
+            let mask = if bits == 0 { 0 } else { u128::MAX << (128 - bits) };
+            u128::from(a) & mask == u128::from(n) & mask
+        }
+        _ => false,
+    }
+}
+
+/// Remove usuário e senha de uma URL de proxy para exibição.
+pub(crate) fn redact_userinfo(raw: &str) -> String {
+    match url::Url::parse(raw) {
+        Ok(mut u) if !u.username().is_empty() || u.password().is_some() => {
+            let _ = u.set_username("***");
+            let _ = u.set_password(None);
+            u.to_string()
+        }
+        _ => raw.to_string(),
+    }
 }
 
 fn system_proxy_for(url: &url::Url) -> Option<String> {
@@ -91,14 +131,25 @@ fn system_proxy_for(url: &url::Url) -> Option<String> {
     if excluded(no_proxy.as_deref(), url) { None } else { Some(proxy) }
 }
 
-/// Remove usuário e senha de uma URL de proxy para exibição.
-pub(crate) fn redact_userinfo(raw: &str) -> String {
-    match url::Url::parse(raw) {
-        Ok(mut u) if !u.username().is_empty() || u.password().is_some() => {
-            let _ = u.set_username("***");
-            let _ = u.set_password(None);
-            u.to_string()
-        }
-        _ => raw.to_string(),
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_proxy_matching() {
+        let u = |s: &str| url::Url::parse(s).unwrap();
+        let list = Some("localhost,.interno,10.0.0.0/8,::1");
+        assert!(excluded(list, &u("http://localhost:8080/")));
+        assert!(excluded(list, &u("http://api.interno/")));
+        assert!(excluded(list, &u("http://10.1.2.3/")));
+        assert!(excluded(list, &u("http://[::1]:80/")));
+        assert!(!excluded(list, &u("http://11.0.0.1/")));
+        assert!(!excluded(list, &u("http://exemplo.com/")));
+    }
+
+    #[test]
+    fn unknown_system_proxy_is_not_blamed() {
+        assert_eq!(ProxyUse::System(None).describe(), None);
+        assert!(ProxyUse::Custom("http://u:p@h:1".into()).describe().unwrap().contains("***"));
     }
 }

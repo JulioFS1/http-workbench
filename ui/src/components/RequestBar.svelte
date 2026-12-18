@@ -1,0 +1,42 @@
+<script lang="ts">
+  import { wb } from "../lib/state.svelte";
+  const req = $derived(wb.request!);
+  const isStandard = $derived(wb.methods.includes(req.method));
+  let customMode = $state(false);
+
+  function chooseMethod(value: string) {
+    if (value === "__custom") {
+      customMode = true;
+      req.method = "";
+    } else {
+      customMode = false;
+      req.method = value;
+    }
+  }
+</script>
+
+<form class="request-bar" onsubmit={(e) => { e.preventDefault(); wb.send(); }}>
+  <select class="method" value={customMode || !isStandard ? "__custom" : req.method} onchange={(e) => chooseMethod(e.currentTarget.value)} aria-label="Método">
+    {#each wb.methods as m (m)}<option value={m}>{m}</option>{/each}
+    <option value="__custom">Personalizado…</option>
+  </select>
+  {#if customMode || !isStandard}
+    <input class="method-custom mono" bind:value={req.method} placeholder="PURGE" aria-label="Método personalizado" spellcheck="false" />
+  {/if}
+  <input
+    class="url mono"
+    value={wb.urlText}
+    oninput={(e) => wb.setUrlText(e.currentTarget.value)}
+    placeholder="https://api.exemplo.com/v1/recurso?param=valor"
+    aria-label="URL"
+    spellcheck="false"
+  />
+  {#if wb.running}
+    <button type="button" class="danger" onclick={() => wb.cancel()}>Cancelar</button>
+  {:else}
+    <button type="submit" class="primary" disabled={wb.hasErrors} title={wb.hasErrors ? "Corrija os erros antes de enviar" : "Enviar (Ctrl+Enter)"}>Send</button>
+  {/if}
+</form>
+{#if wb.urlFragment !== null}
+  <p class="warn-inline">O fragmento <code>#{wb.urlFragment}</code> não é enviado ao servidor.</p>
+{/if}

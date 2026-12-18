@@ -15,6 +15,7 @@ pub(crate) fn default_true() -> bool {
 }
 
 /// Cookie enviado manualmente.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RequestCookie {
     pub name: String,
@@ -33,6 +34,7 @@ impl RequestCookie {
 ///
 /// É a mesma estrutura usada pelo construtor visual, pelo importador cURL e pelos
 /// modelos salvos.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct HttpRequest {

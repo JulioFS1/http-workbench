@@ -24,9 +24,13 @@ tempfile = "3"
 uuid = { version = "1", features = ["v4", "serde"] }
 time = { version = "0.3", features = ["serde", "formatting"] }
 axum = "0.8"
+tauri = { version = "2.13", features = [] }
+tauri-build = { version = "2.8", features = [] }
+tauri-plugin-dialog = "2.9"
 cookie = "0.18"
 hyper = "1"
 rustls = { version = "0.23", default-features = false }
 quick-xml = "0.42"
 percent-encoding = "2"
 base64 = "0.22"
+ts-rs = { version = "12", features = ["no-serde-warnings"] }

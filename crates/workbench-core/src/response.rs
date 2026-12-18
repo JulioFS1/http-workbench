@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HttpResponse {
     pub status: u16,
@@ -32,6 +33,7 @@ pub struct HttpResponse {
     pub attempts: u32,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResponseHeader {
     pub name: String,
@@ -42,6 +44,7 @@ pub struct ResponseHeader {
 }
 
 /// Cookie recebido via `Set-Cookie`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResponseCookie {
     pub name: String,
@@ -62,18 +65,21 @@ pub struct ResponseCookie {
 /// Corpo recebido. Até `max_body_in_memory` bytes ficam em memória; acima disso o
 /// conteúdo integral vai para um arquivo temporário, apagado quando a última cópia
 /// desta estrutura é descartada.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResponseBody {
     /// Tamanho total recebido (após descompressão, se ativa).
     pub size: u64,
     /// Primeiros bytes do corpo (ou o corpo inteiro, se couber em memória).
     #[serde(with = "bytes_as_base64")]
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
     pub head: Vec<u8>,
     /// `true` se `head` contém o corpo completo.
     pub complete_in_memory: bool,
     /// Arquivo com o corpo completo, quando excedeu o limite de memória.
     pub file: Option<PathBuf>,
     #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
     pub file_guard: Option<Arc<dyn Send + Sync + std::fmt::Debug>>,
 }
 
@@ -111,6 +117,7 @@ mod bytes_as_base64 {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RedirectHop {
     pub status: u16,
@@ -120,12 +127,14 @@ pub struct RedirectHop {
     pub at_ms: f64,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct Timeline {
     pub events: Vec<TimelineEvent>,
     pub total_ms: f64,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TimelineEvent {
     pub label: String,
@@ -134,6 +143,7 @@ pub struct TimelineEvent {
 }
 
 /// Registro do que foi entregue ao motor HTTP, com segredos mascarados.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct SentRequest {
     pub method: String,

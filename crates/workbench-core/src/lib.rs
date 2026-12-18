@@ -10,6 +10,7 @@
 //! deve ser enviado. O crate `workbench-executor` decide *como* enviar.
 
 pub mod error;
+pub mod format;
 pub mod http;
 pub mod request;
 pub mod response;

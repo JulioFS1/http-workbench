@@ -1,0 +1,5 @@
+[env]
+# ts-rs: inteiros de 64 bits viram `number` (o JSON do Serde usa números), e os
+# tipos gerados vão para o frontend.
+TS_RS_LARGE_INT = "number"
+TS_RS_EXPORT_DIR = { value = "ui/src/lib/bindings", relative = true }

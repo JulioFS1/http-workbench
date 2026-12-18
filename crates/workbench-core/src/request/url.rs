@@ -27,6 +27,7 @@ const COMPONENT: &AsciiSet = &CONTROLS
     .add(b'{')
     .add(b'}');
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QueryParam {
     /// Nome na forma codificada, como aparece na URL.

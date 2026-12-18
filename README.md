@@ -2,8 +2,8 @@
 
 Ferramenta desktop em Rust para construir, executar, analisar e salvar chamadas HTTP.
 
-> **Estado atual: Etapa 1 (núcleo HTTP) concluída.** Há motor HTTP funcional e
-> testado, utilizável por uma CLI mínima. A interface gráfica (Tauri 2) vem na Etapa 2.
+> **Estado atual: Etapas 1 e 2 concluídas.** Motor HTTP testado e aplicativo
+> desktop (Tauri 2 + Svelte 5) para construir, executar e cancelar requisições.
 
 ## Estrutura
 
@@ -26,7 +26,14 @@ crates/
 │       ├── proxy.rs      # direto / sistema / personalizado (HTTP, HTTPS, SOCKS5) com auth
 │       ├── redirect.rs   # política com registro da cadeia de redirecionamentos
 │       └── cookies.rs    # leitura de Set-Cookie
-└── workbench-cli/        # binário `workbench` para usar o motor sem interface
+├── workbench-cli/        # binário `workbench` para usar o motor sem interface
+└── workbench-app/        # app Tauri 2: comandos finos (src/lib.rs) sobre src/api.rs
+ui/                       # frontend Svelte 5 + TypeScript (Vite)
+└── src/
+    ├── lib/bindings/     # tipos TS GERADOS dos modelos Rust (ts-rs) — não editar
+    ├── lib/api.ts        # chamadas tipadas aos comandos Tauri
+    ├── lib/state.svelte.ts  # estado: a requisição é o próprio HttpRequest do core
+    └── components/       # barra de requisição, abas Params/Headers/Auth/Body/Cookies/Settings, resposta
 ```
 
 **Regra fundamental:** o construtor visual, o importador cURL e os modelos salvos
@@ -42,9 +49,27 @@ Windows, instale também CMake e NASM.
 
 ```bash
 cargo build
-cargo test          # 52 testes (unitários + integração com servidores locais)
+cargo test          # testes Rust (unitários + integração com servidores locais)
 cargo clippy --all-targets
+npm run check && npm test   # tipos do frontend e testes TS
 ```
+
+## Rodar o aplicativo
+
+Requisitos adicionais: Node.js 20+ e os
+[pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/) (no Windows,
+WebView2, que já vem no Windows 10/11).
+
+```bash
+npm install
+npm run tauri dev          # desenvolvimento com recarga automática
+npm run tauri build        # instalador em target/release/bundle
+```
+
+Ctrl+Enter envia; durante a execução o botão Send vira Cancelar.
+
+Depois de alterar modelos no `workbench-core`, regenere os tipos do frontend com
+`npm run bindings` e confira com `npm run check`.
 
 ## Usar pela CLI
 
@@ -102,7 +127,7 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
 
 ## Próximas etapas
 
-2. Interface Tauri 2 (construtor, Send/Cancel) · 3. Importador cURL ·
+3. Importador cURL ·
 4. Base de status HTTP em português e formatação · 5. Preview HTML isolado ·
 6. SQLite, coleções, ambientes/variáveis, histórico, cofre de segredos ·
 7. OAuth 2.0, Digest, mTLS testado ponta a ponta, HAR, exportação.

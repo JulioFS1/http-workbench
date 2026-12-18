@@ -404,3 +404,20 @@ async fn validation_errors_prevent_sending() {
     assert_eq!(run(&req).await.unwrap_err().kind, ErrorKind::Validation);
     assert!(rx.try_recv().is_err(), "nada foi enviado");
 }
+
+#[tokio::test]
+async fn system_proxy_mode_without_applicable_proxy_reports_connection_error() {
+    let port = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap().port()
+    };
+    let mut req = HttpRequest::new(Method::Get, &format!("http://127.0.0.1:{port}/"));
+    req.settings.proxy = ProxyMode::System;
+    // 127.0.0.1 está no NO_PROXY dos ambientes de teste ou não há proxy definido.
+    let err = Executor::default().execute(&req, &CancellationToken::new()).await.unwrap_err();
+    if std::env::var("HTTP_PROXY").or_else(|_| std::env::var("http_proxy")).is_err()
+        || std::env::var("NO_PROXY").or_else(|_| std::env::var("no_proxy")).is_ok_and(|v| v.contains("127.0.0.1"))
+    {
+        assert_eq!(err.kind, ErrorKind::Connection, "{err:?}");
+    }
+}

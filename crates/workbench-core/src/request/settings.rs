@@ -4,6 +4,7 @@ use crate::Secret;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RequestSettings {
@@ -44,6 +45,7 @@ impl Default for RequestSettings {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum HttpVersionPref {
@@ -57,6 +59,7 @@ pub enum HttpVersionPref {
     Http3,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TlsSettings {
@@ -76,6 +79,7 @@ impl Default for TlsSettings {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "format", rename_all = "snake_case")]
 pub enum ClientIdentity {
@@ -86,6 +90,7 @@ pub enum ClientIdentity {
     Pkcs12 { path: PathBuf, password: Secret },
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum ProxyMode {
@@ -99,6 +104,7 @@ pub enum ProxyMode {
     Custom(ProxyConfig),
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ProxyConfig {
@@ -111,6 +117,7 @@ pub struct ProxyConfig {
     pub no_proxy: Option<String>,
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProxyAuth {
     pub username: String,
@@ -118,6 +125,7 @@ pub struct ProxyAuth {
 }
 
 /// Timeouts em milissegundos. `None` desativa o limite correspondente.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Timeouts {
@@ -134,6 +142,7 @@ impl Default for Timeouts {
     }
 }
 
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RedirectSettings {
@@ -149,6 +158,7 @@ impl Default for RedirectSettings {
 
 /// Política de repetição. **Desativada por padrão** (`max_retries = 0`), e métodos
 /// não idempotentes só são repetidos com `allow_non_idempotent = true`.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RetryPolicy {

@@ -1,0 +1,47 @@
+// Adaptadores tipados para os comandos Tauri. Toda regra de negócio está no Rust;
+// este módulo apenas chama os comandos com os tipos gerados por ts-rs.
+import { invoke } from "@tauri-apps/api/core";
+import type { AppDefaults } from "./bindings/AppDefaults";
+import type { ErrorView } from "./bindings/ErrorView";
+import type { FileInfo } from "./bindings/FileInfo";
+import type { HttpRequest } from "./bindings/HttpRequest";
+import type { PreparedView } from "./bindings/PreparedView";
+import type { QueryParam } from "./bindings/QueryParam";
+import type { ResponseView } from "./bindings/ResponseView";
+import type { UrlParts } from "./bindings/UrlParts";
+import type { ValidationReport } from "./bindings/ValidationReport";
+
+export const appDefaults = () => invoke<AppDefaults>("app_defaults");
+export const splitUrl = (full: string) => invoke<UrlParts>("split_url", { full });
+export const joinUrl = (base: string, query: QueryParam[]) => invoke<string>("join_url", { base, query });
+export const validateRequest = (request: HttpRequest) => invoke<ValidationReport>("validate_request", { request });
+export const prepareRequest = (request: HttpRequest) => invoke<PreparedView>("prepare_request", { request });
+export const formatBody = (kind: "json" | "xml", content: string) => invoke<string>("format_body", { kind, content });
+export const fileInfo = (path: string) => invoke<FileInfo>("file_info", { path });
+export const cancelRequest = (executionId: string) => invoke<boolean>("cancel_request", { executionId });
+
+export type ExecutionResult = { ok: true; response: ResponseView } | { ok: false; error: ErrorView };
+
+/** Executa a requisição. Erros de transporte voltam como `ErrorView`, nunca como status HTTP. */
+export async function executeRequest(executionId: string, request: HttpRequest): Promise<ExecutionResult> {
+  try {
+    const response = await invoke<ResponseView>("execute_request", { executionId, request });
+    return { ok: true, response };
+  } catch (e) {
+    return { ok: false, error: asExecutionError(e) };
+  }
+}
+
+/** Normaliza rejeições do IPC (ex.: falha de desserialização vem como texto). */
+export function asExecutionError(e: unknown): ErrorView {
+  if (e && typeof e === "object" && "kind" in e && "title" in e) return e as ErrorView;
+  return {
+    title: "Erro interno da aplicação",
+    phase_label: "preparação",
+    kind: "internal",
+    phase: "prepare",
+    message: "Falha na comunicação entre a interface e o motor.",
+    details: [String(e)],
+    attempts: 0,
+  };
+}
