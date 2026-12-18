@@ -6,6 +6,8 @@
 
 pub mod api;
 pub mod preview;
+pub mod storage_cmds;
+pub mod workspace;
 
 use api::{AppDefaults, ErrorView, Executions, FileInfo, PreparedView, ResponseStore, ResponseView, UrlParts};
 use preview::{PreviewRegistry, PreviewTicket};
@@ -68,10 +70,23 @@ async fn execute_request(
     executor: tauri::State<'_, Executor>,
     executions: tauri::State<'_, Executions>,
     store: tauri::State<'_, ResponseStore>,
+    persistence: tauri::State<'_, workspace::Persistence>,
     execution_id: String,
     request: HttpRequest,
+    context: Option<workspace::ExecContext>,
 ) -> Result<ResponseView, ErrorView> {
-    api::execute(&executor, &executions, &store, &execution_id, &request).await
+    let ctx = context.unwrap_or_default();
+    workspace::execute(&executor, &executions, &store, persistence.as_ref().ok(), &execution_id, &request, &ctx).await
+}
+
+/// Validação e prévia com as variáveis do ambiente escolhido resolvidas.
+#[tauri::command(async)]
+fn analyze_request(
+    persistence: tauri::State<'_, workspace::Persistence>,
+    request: HttpRequest,
+    environment_id: Option<String>,
+) -> workspace::Analysis {
+    workspace::analyze(persistence.as_ref().ok(), &request, environment_id.as_deref())
 }
 
 /// Grava o corpo completo de uma resposta recente no caminho escolhido pelo
@@ -156,6 +171,18 @@ fn preview_data_dir(app: &tauri::AppHandle, allow_external: bool) -> Result<std:
     Ok(base.join(if allow_external { "preview-rede" } else { "preview-isolado" }))
 }
 
+/// Abre (ou cria) o banco em `<dados do app>/workbench.db`, com a chave do cofre
+/// no armazenamento seguro do sistema. Se falhar, o app segue sem persistência.
+fn open_storage(app: &tauri::AppHandle) -> workspace::Persistence {
+    use tauri::Manager;
+    let dir = app.path().app_data_dir().map_err(|e| format!("Pasta de dados indisponível: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Não foi possível criar {}: {e}", dir.display()))?;
+    let store = workbench_storage::Store::open(&dir.join("workbench.db"), &workbench_storage::vault::OsKeyring)
+        .map_err(|e| e.to_string())?;
+    store.seed_default_environments().map_err(|e| e.to_string())?;
+    Ok(store)
+}
+
 /// Bytes de uma resposta PDF, entregues como binário (sem base64).
 #[tauri::command]
 fn pdf_bytes(store: tauri::State<'_, ResponseStore>, execution_id: String) -> Result<tauri::ipc::Response, String> {
@@ -218,6 +245,12 @@ pub fn run() {
                     let _ = std::fs::remove_dir_all(dir);
                 }
             }
+            use tauri::Manager;
+            let persistence = open_storage(app.handle());
+            if let Err(e) = &persistence {
+                eprintln!("Persistência indisponível: {e}");
+            }
+            app.manage(persistence);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -237,6 +270,35 @@ pub fn run() {
             create_preview,
             open_preview_window,
             pdf_bytes,
+            analyze_request,
+            storage_cmds::storage_status,
+            storage_cmds::collection_tree,
+            storage_cmds::create_collection,
+            storage_cmds::rename_collection,
+            storage_cmds::delete_collection,
+            storage_cmds::create_folder,
+            storage_cmds::rename_folder,
+            storage_cmds::delete_folder,
+            storage_cmds::create_model,
+            storage_cmds::update_model,
+            storage_cmds::rename_model,
+            storage_cmds::move_model,
+            storage_cmds::get_model,
+            storage_cmds::duplicate_model,
+            storage_cmds::delete_model,
+            storage_cmds::search_models,
+            storage_cmds::variable_set,
+            storage_cmds::create_environment,
+            storage_cmds::rename_environment,
+            storage_cmds::delete_environment,
+            storage_cmds::set_active_environment,
+            storage_cmds::save_variables,
+            storage_cmds::list_history,
+            storage_cmds::get_history,
+            storage_cmds::delete_history,
+            storage_cmds::clear_history,
+            storage_cmds::history_settings,
+            storage_cmds::set_history_settings,
         ])
         .run(tauri::generate_context!())
         .expect("falha ao iniciar o HTTP Workbench");

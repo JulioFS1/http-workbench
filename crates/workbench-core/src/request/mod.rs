@@ -121,16 +121,14 @@ impl HttpRequest {
             headers.push(Header::new("Cookie", cookies.join("; ")));
         }
 
-        if !self.has_enabled_header("content-type") {
-            if let Some(ct) = self.body.default_content_type() {
+        if !self.has_enabled_header("content-type")
+            && let Some(ct) = self.body.default_content_type() {
                 headers.push(Header::new("Content-Type", ct));
             }
-        }
-        if let Some(ua) = &self.settings.user_agent {
-            if !self.has_enabled_header("user-agent") {
+        if let Some(ua) = &self.settings.user_agent
+            && !self.has_enabled_header("user-agent") {
                 headers.push(Header::new("User-Agent", ua));
             }
-        }
 
         PreparedRequest {
             method: self.method.clone(),

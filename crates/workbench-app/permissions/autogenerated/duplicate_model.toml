@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-duplicate-model"
+description = "Enables the duplicate_model command without any pre-configured scope."
+commands.allow = ["duplicate_model"]
+
+[[permission]]
+identifier = "deny-duplicate-model"
+description = "Denies the duplicate_model command without any pre-configured scope."
+commands.deny = ["duplicate_model"]

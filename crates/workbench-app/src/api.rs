@@ -225,17 +225,16 @@ pub struct Executions {
 }
 
 impl Executions {
-    fn start(&self, id: &str) -> CancellationToken {
+    pub(crate) fn start(&self, id: &str) -> CancellationToken {
         let token = CancellationToken::new();
-        if let Ok(mut map) = self.running.lock() {
-            if let Some(previous) = map.insert(id.to_string(), token.clone()) {
+        if let Ok(mut map) = self.running.lock()
+            && let Some(previous) = map.insert(id.to_string(), token.clone()) {
                 previous.cancel();
             }
-        }
         token
     }
 
-    fn finish(&self, id: &str) {
+    pub(crate) fn finish(&self, id: &str) {
         if let Ok(mut map) = self.running.lock() {
             map.remove(id);
         }

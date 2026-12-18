@@ -1,0 +1,288 @@
+//! Integração entre a execução e a persistência: variáveis do ambiente ativo,
+//! mascaramento dos valores secretos e registro no histórico. Sem dependência do
+//! Tauri (testável diretamente).
+
+use crate::api::{self, ErrorView, Executions, PreparedView, ResponseStore, ResponseView};
+use serde::{Deserialize, Serialize};
+use workbench_core::secret::mask;
+use workbench_core::validation::ValidationReport;
+use workbench_core::variables::resolve_and_validate;
+use workbench_core::{ErrorKind, ExecutionError, HttpRequest, Phase};
+use workbench_executor::{CancellationToken, Executor};
+use workbench_storage::history::HistoryRecord;
+use workbench_storage::{ResolvedVariables, Store, StorageError};
+
+/// Valores secretos mais curtos que isso não são mascarados no texto exibido
+/// (mascarar, por exemplo, todo "1" tornaria a exibição ilegível).
+pub const MIN_MASKED_SECRET: usize = 4;
+
+/// De onde veio a execução e com qual ambiente.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct ExecContext {
+    pub model_id: Option<String>,
+    pub environment_id: Option<String>,
+}
+
+/// Validação + prévia do que será enviado, com as variáveis resolvidas.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Debug, Clone, Serialize)]
+pub struct Analysis {
+    pub report: ValidationReport,
+    /// `None` quando as variáveis não puderam ser resolvidas.
+    pub prepared: Option<PreparedView>,
+    pub variables: Vec<String>,
+}
+
+/// Persistência aberta, ou o motivo de não estar disponível.
+pub type Persistence = Result<Store, String>;
+
+/// Situação da persistência e do cofre, para a interface avisar o usuário.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Debug, Clone, Serialize)]
+pub struct StorageStatus {
+    /// `false` se o banco não pôde ser aberto (nada é salvo nesta sessão).
+    pub available: bool,
+    /// Motivo da indisponibilidade do banco.
+    pub error: Option<String>,
+    pub vault: Option<workbench_storage::vault::VaultStatus>,
+    /// Texto explicativo sobre onde e como os segredos são guardados.
+    pub vault_description: Option<String>,
+}
+
+pub fn storage_status(p: &Persistence) -> StorageStatus {
+    match p {
+        Ok(s) => StorageStatus {
+            available: true,
+            error: None,
+            vault: Some(s.vault_status()),
+            vault_description: Some(s.vault_description()),
+        },
+        Err(e) => StorageStatus { available: false, error: Some(e.clone()), vault: None, vault_description: None },
+    }
+}
+
+fn variables(store: Option<&Store>, env: Option<&str>) -> Result<ResolvedVariables, String> {
+    match store {
+        Some(s) => s.resolve_variables(env).map_err(|e| e.to_string()),
+        None => Ok(ResolvedVariables::default()),
+    }
+}
+
+/// Substitui ocorrências dos valores secretos por uma máscara.
+pub fn mask_secrets(text: &str, secrets: &[String]) -> String {
+    let mut out = text.to_string();
+    let mut sorted: Vec<&String> = secrets.iter().filter(|s| s.chars().count() >= MIN_MASKED_SECRET).collect();
+    sorted.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    for s in sorted {
+        if out.contains(s.as_str()) {
+            out = out.replace(s.as_str(), &mask(s));
+        }
+    }
+    out
+}
+
+pub fn analyze(store: Option<&Store>, req: &HttpRequest, env: Option<&str>) -> Analysis {
+    let used = workbench_core::variables::used_variables(req);
+    let vars = match variables(store, env) {
+        Ok(v) => v,
+        Err(msg) => {
+            let mut report = api::validate(req);
+            report.issues.insert(
+                0,
+                workbench_core::Issue {
+                    severity: workbench_core::Severity::Error,
+                    code: workbench_core::IssueCode::UnresolvedVariable,
+                    field: "variables".into(),
+                    message: msg,
+                },
+            );
+            return Analysis { report, prepared: None, variables: used };
+        }
+    };
+    let (resolved, report) = resolve_and_validate(req, &|n: &str| vars.values.get(n).cloned());
+    let prepared = resolved.ok().map(|r| {
+        let mut p = api::prepare(&r);
+        p.url = mask_secrets(&p.url, &vars.secret_values);
+        for h in &mut p.headers {
+            h.value = mask_secrets(&h.value, &vars.secret_values);
+        }
+        p
+    });
+    Analysis { report, prepared, variables: used }
+}
+
+fn validation_error(message: String) -> ErrorView {
+    ErrorView::from(ExecutionError::new(ErrorKind::Validation, Phase::Prepare, message))
+}
+
+/// Resolve as variáveis, executa, mascara segredos no que é exibido e registra no
+/// histórico. `req` é a requisição como está no construtor (o modelo não muda).
+pub async fn execute(
+    executor: &Executor,
+    executions: &Executions,
+    responses: &ResponseStore,
+    store: Option<&Store>,
+    id: &str,
+    req: &HttpRequest,
+    ctx: &ExecContext,
+) -> Result<ResponseView, ErrorView> {
+    let vars = variables(store, ctx.environment_id.as_deref()).map_err(validation_error)?;
+    let (resolved, report) = resolve_and_validate(req, &|n: &str| vars.values.get(n).cloned());
+    let resolved = match resolved {
+        Ok(r) => r,
+        Err(e) => return Err(validation_error(e.to_string())),
+    };
+    if report.has_errors() {
+        let msgs: Vec<String> = report.issues.iter().filter(|i| i.severity == workbench_core::Severity::Error).map(|i| i.message.clone()).collect();
+        return Err(validation_error(msgs.join(" ")));
+    }
+    let display_url = mask_secrets(&resolved.prepare().masked_url(), &vars.secret_values);
+    let token: CancellationToken = executions.start(id);
+    let result = executor.execute(&resolved, &token).await;
+    executions.finish(id);
+
+    let secrets = &vars.secret_values;
+    match result {
+        Ok(response) => {
+            let mut view = ResponseView::from_response(id, &response);
+            view.sent.url = mask_secrets(&view.sent.url, secrets);
+            for h in &mut view.sent.headers {
+                h.value = mask_secrets(&h.value, secrets);
+            }
+            view.final_url = mask_secrets(&view.final_url, secrets);
+            if let Some(s) = store {
+                record(s, req, ctx, display_url, Some(&response), None);
+            }
+            responses.put(id, response);
+            Ok(view)
+        }
+        Err(e) => {
+            if let Some(s) = store {
+                record(s, req, ctx, display_url, None, Some(&e));
+            }
+            let mut view = ErrorView::from(e);
+            view.error.message = mask_secrets(&view.error.message, secrets);
+            for d in &mut view.error.details {
+                *d = mask_secrets(d, secrets);
+            }
+            Err(view)
+        }
+    }
+}
+
+/// Falha ao gravar o histórico não deve derrubar a execução: apenas é ignorada
+/// (o histórico é auxiliar e a resposta já está na tela).
+fn record(
+    store: &Store,
+    req: &HttpRequest,
+    ctx: &ExecContext,
+    display_url: String,
+    response: Option<&workbench_core::HttpResponse>,
+    error: Option<&ExecutionError>,
+) {
+    let body = response.and_then(|r| r.body.complete_in_memory.then(|| (r.body.head.as_slice(), r.content_type.clone())));
+    let rec = HistoryRecord {
+        request: req,
+        display_url,
+        status: response.map(|r| r.status),
+        error_kind: error.map(|e| serde_json::to_value(e.kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()),
+        error_title: error.map(|e| e.kind.title().to_string()),
+        duration_ms: response.map(|r| r.timeline.total_ms).unwrap_or(0.0),
+        response_size: response.map(|r| r.body.size),
+        model_id: ctx.model_id.clone(),
+        environment_id: ctx.environment_id.clone(),
+        response_body: body,
+    };
+    let _ = store.add_history(&rec);
+}
+
+/// Erro de persistência no formato da interface.
+pub fn storage_err(e: StorageError) -> workbench_storage::StorageErrorView {
+    e.into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use workbench_core::{Header, Method, ProxyMode};
+    use workbench_storage::VariableInput;
+    use workbench_storage::vault::StaticKey;
+
+    async fn server() -> String {
+        use axum::routing::get;
+        let app = axum::Router::new().fallback(get(|headers: axum::http::HeaderMap| async move {
+            format!("token={}", headers.get("x-token").and_then(|v| v.to_str().ok()).unwrap_or(""))
+        }));
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    fn setup(base: &str) -> (Store, String) {
+        let s = Store::open_in_memory(&StaticKey([4; 32])).unwrap();
+        let env = s.create_environment("Dev").unwrap();
+        s.save_variables(
+            Some(&env.id),
+            &[
+                VariableInput { id: None, name: "base".into(), value: Some(base.into()), is_secret: false, enabled: true },
+                VariableInput { id: None, name: "tok".into(), value: Some("segredo-123".into()), is_secret: true, enabled: true },
+            ],
+        )
+        .unwrap();
+        (s, env.id)
+    }
+
+    fn req() -> HttpRequest {
+        let mut r = HttpRequest::new(Method::Get, "{{base}}/x?t={{tok}}");
+        r.headers.push(Header::new("X-Token", "{{tok}}"));
+        r.settings.proxy = ProxyMode::Direct;
+        r
+    }
+
+    #[tokio::test]
+    async fn ct15_variables_resolved_masked_and_recorded() {
+        let base = server().await;
+        let (store, env) = setup(&base);
+        let ctx = ExecContext { model_id: Some("m".into()), environment_id: Some(env.clone()) };
+        let v = execute(&Executor::default(), &Executions::default(), &ResponseStore::default(), Some(&store), "1", &req(), &ctx)
+            .await
+            .unwrap();
+        assert_eq!(v.body_text, "token=segredo-123", "valor real enviado");
+        assert!(!v.sent.url.contains("segredo-123") && !v.final_url.contains("segredo-123"));
+        assert!(v.sent.headers.iter().all(|h| !h.value.contains("segredo-123")));
+
+        let h = store.list_history("", 10, 0).unwrap();
+        assert_eq!(h.len(), 1);
+        assert!(!h[0].url.contains("segredo-123"), "histórico mascarado: {}", h[0].url);
+        assert_eq!(h[0].model_id.as_deref(), Some("m"));
+        let d = store.get_history(&h[0].id).unwrap();
+        assert_eq!(d.request.url, "{{base}}/x", "histórico guarda o modelo sem resolver");
+
+        let a = analyze(Some(&store), &req(), Some(&env));
+        assert!(!a.report.has_errors());
+        let p = a.prepared.unwrap();
+        assert!(p.url.starts_with(&base) && !p.url.contains("segredo-123"));
+        assert_eq!(a.variables, vec!["base", "tok"]);
+    }
+
+    #[tokio::test]
+    async fn undefined_variable_blocks_execution() {
+        let (store, _) = setup("http://127.0.0.1:9");
+        let err = execute(&Executor::default(), &Executions::default(), &ResponseStore::default(), Some(&store), "1", &req(), &ExecContext::default())
+            .await
+            .unwrap_err();
+        assert_eq!(err.error.kind, ErrorKind::Validation);
+        assert!(err.error.message.contains("{{base}}") && err.error.message.contains("{{tok}}"));
+        assert!(store.list_history("", 10, 0).unwrap().is_empty(), "nada enviado, nada registrado");
+        let a = analyze(Some(&store), &req(), None);
+        assert!(a.report.has_errors() && a.prepared.is_none());
+    }
+
+    #[test]
+    fn masking() {
+        let s = vec!["abc".to_string(), "segredo".to_string(), "segredo-longo".to_string()];
+        assert_eq!(mask_secrets("x segredo-longo y segredo abc", &s), "x ••••••••ongo y •••••••• abc");
+    }
+}

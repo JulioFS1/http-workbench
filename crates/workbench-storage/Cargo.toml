@@ -1,0 +1,25 @@
+[package]
+name = "workbench-storage"
+description = "Persistência do HTTP Workbench: SQLite (coleções, modelos, ambientes, histórico) e cofre criptografado de segredos."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+workbench-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+rusqlite.workspace = true
+chacha20poly1305.workspace = true
+getrandom.workspace = true
+keyring.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[features]
+ts = ["dep:ts-rs", "workbench-core/ts"]
+
+[dev-dependencies]
+tempfile.workspace = true

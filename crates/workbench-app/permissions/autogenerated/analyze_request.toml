@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-analyze-request"
+description = "Enables the analyze_request command without any pre-configured scope."
+commands.allow = ["analyze_request"]
+
+[[permission]]
+identifier = "deny-analyze-request"
+description = "Denies the analyze_request command without any pre-configured scope."
+commands.deny = ["analyze_request"]

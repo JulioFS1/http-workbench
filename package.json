@@ -8,7 +8,7 @@
     "build": "npm run pdfjs-assets && vite build",
     "check": "svelte-check --tsconfig ./ui/tsconfig.json",
     "test": "vitest run",
-    "bindings": "cargo test -p workbench-core -p workbench-importer -p workbench-app --features workbench-core/ts,workbench-importer/ts,workbench-app/ts --quiet",
+    "bindings": "cargo test -p workbench-core -p workbench-importer -p workbench-storage -p workbench-app --features workbench-core/ts,workbench-importer/ts,workbench-storage/ts,workbench-app/ts --quiet",
     "tauri": "tauri",
     "pdfjs-assets": "node scripts/copy-pdfjs.mjs"
   },

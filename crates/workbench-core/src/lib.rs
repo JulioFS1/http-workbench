@@ -18,8 +18,10 @@ pub mod preview;
 pub mod request;
 pub mod response;
 pub mod secret;
+pub mod sensitive;
 pub mod status_codes;
 pub mod validation;
+pub mod variables;
 
 pub use error::{ErrorKind, ExecutionError, Phase};
 pub use http::headers::{Header, is_sensitive_header};

@@ -27,13 +27,12 @@ fn causes<'a>(err: &'a (dyn StdError + 'static)) -> Vec<&'a (dyn StdError + 'sta
     let mut cur = Some(err);
     while let Some(e) = cur {
         out.push(e);
-        if let Some(io) = e.downcast_ref::<std::io::Error>() {
-            if let Some(inner) = io.get_ref() {
+        if let Some(io) = e.downcast_ref::<std::io::Error>()
+            && let Some(inner) = io.get_ref() {
                 let inner: &(dyn StdError + 'static) = inner;
                 cur = Some(inner);
                 continue;
             }
-        }
         cur = e.source();
     }
     out

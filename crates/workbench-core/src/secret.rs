@@ -31,6 +31,12 @@ impl Secret {
         self.0.is_empty()
     }
 
+    /// Acesso mutável ao valor, para a camada de armazenamento trocá-lo por uma
+    /// referência ao cofre (e restaurá-lo) e para a resolução de variáveis.
+    pub fn expose_mut(&mut self) -> &mut String {
+        &mut self.0
+    }
+
     /// Versão mascarada para exibição: preserva no máximo os 4 últimos caracteres
     /// quando o segredo é longo o bastante para que isso não o revele.
     pub fn masked(&self) -> String {
@@ -55,13 +61,11 @@ pub fn mask(value: &str) -> String {
 /// no formato `<esquema> <credencial>`, mantém o esquema visível (`Bearer ••••`).
 pub fn mask_header_value(name: &str, value: &str) -> String {
     let n = name.trim();
-    if n.eq_ignore_ascii_case("authorization") || n.eq_ignore_ascii_case("proxy-authorization") {
-        if let Some((scheme, cred)) = value.split_once(' ') {
-            if !scheme.is_empty() && scheme.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+    if (n.eq_ignore_ascii_case("authorization") || n.eq_ignore_ascii_case("proxy-authorization"))
+        && let Some((scheme, cred)) = value.split_once(' ')
+            && !scheme.is_empty() && scheme.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
                 return format!("{scheme} {}", mask(cred.trim()));
             }
-        }
-    }
     mask(value)
 }
 
