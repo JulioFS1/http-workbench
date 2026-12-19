@@ -25,6 +25,7 @@ import type { TokenAction } from "./bindings/TokenAction";
 import type { GlobalProxy } from "./bindings/GlobalProxy";
 import type { StoredCookie } from "./bindings/StoredCookie";
 import type { ImportKind } from "./bindings/ImportKind";
+import type { ConnectionDiagnosis } from "./bindings/ConnectionDiagnosis";
 import type { HarSummary } from "./bindings/HarSummary";
 import type { ExportFormat } from "./bindings/ExportFormat";
 import type { CredentialMode } from "./bindings/CredentialMode";
@@ -184,3 +185,7 @@ export const exportCollection = (id: string, mode: CredentialMode) => invoke<Col
 export const saveTextFile = (path: string, text: string) => invoke<void>("save_text_file", { path, text });
 /** Lê o arquivo escolhido no diálogo de abrir. */
 export const readImportFile = (path: string) => invoke<string>("read_import_file", { path });
+
+/** Diagnóstico de conexão (DNS, TCP, TLS); cancela com `cancelRequest(executionId)`. */
+export const diagnoseConnection = (executionId: string, request: HttpRequest, environmentId: string | null) =>
+  invoke<ConnectionDiagnosis>("diagnose_connection", { executionId, request, environmentId });

@@ -31,6 +31,7 @@
 mod body;
 mod classify;
 mod cookies;
+pub mod diagnose;
 mod proxy;
 mod redirect;
 mod tls;

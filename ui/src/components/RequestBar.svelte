@@ -46,6 +46,7 @@
     <button type="button" onclick={() => wb.save().catch((e) => (wb.notices = [errorText(e)]))} disabled={!!wb.loaded && !wb.dirty} title="Salvar (Ctrl+S)">Salvar</button>
     <button type="button" onclick={() => wb.saveAs()} title="Salvar como novo modelo">Salvar como…</button>
   {/if}
+  <button type="button" onclick={() => (wb.diagnosing = true)} title="Medir DNS, TCP e TLS e ver a cadeia de certificados, sem enviar a requisição">Diagnosticar</button>
   <button type="button" onclick={() => (wb.exporting = { kind: "request" })} title="Exportar como cURL ou HAR">Exportar…</button>
 </div>
 <form class="request-bar" onsubmit={(e) => { e.preventDefault(); wb.send(); }}>

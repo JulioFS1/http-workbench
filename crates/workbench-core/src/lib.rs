@@ -10,6 +10,7 @@
 //! deve ser enviado. O crate `workbench-executor` decide *como* enviar.
 
 pub mod cookie_jar;
+pub mod diagnostics;
 pub mod digest_auth;
 pub mod error;
 pub mod format;

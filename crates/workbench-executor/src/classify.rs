@@ -147,7 +147,7 @@ fn is_dns(text: &str) -> bool {
     .any(|p| text.contains(p))
 }
 
-fn connect_reason(io: Option<&std::io::Error>, text: &str) -> String {
+pub(crate) fn connect_reason(io: Option<&std::io::Error>, text: &str) -> String {
     use std::io::ErrorKind as K;
     if is_dns(text) {
         return "não foi possível resolver o nome do host (DNS).".into();
@@ -163,7 +163,7 @@ fn connect_reason(io: Option<&std::io::Error>, text: &str) -> String {
     }
 }
 
-fn describe_tls(e: &rustls::Error) -> String {
+pub(crate) fn describe_tls(e: &rustls::Error) -> String {
     use rustls::{CertificateError as C, Error as E};
     match e {
         E::InvalidCertificate(c) => match c {
@@ -173,6 +173,9 @@ fn describe_tls(e: &rustls::Error) -> String {
             C::NotValidForName | C::NotValidForNameContext { .. } => "O certificado do servidor não é válido para este nome de host.".into(),
             C::Revoked => "O certificado do servidor foi revogado.".into(),
             C::BadSignature => "A assinatura do certificado do servidor é inválida.".into(),
+            C::Other(o) if format!("{o:?}").contains("CaUsedAsEndEntity") => {
+                "O servidor apresentou um certificado de autoridade (CA) como certificado final, típico de certificado autoassinado gerado com CA:TRUE. Gere o certificado do servidor sem CA:TRUE, assinado por uma CA de teste que você adiciona nas configurações TLS.".into()
+            }
             other => format!("Certificado do servidor rejeitado: {other:?}."),
         },
         E::InvalidMessage(_) => "O servidor não respondeu com TLS válido (o endereço pode ser http:// em vez de https://).".into(),

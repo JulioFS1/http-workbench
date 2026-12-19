@@ -17,6 +17,7 @@
   import FormDialog from "./components/FormDialog.svelte";
   import PreferencesDialog from "./components/PreferencesDialog.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
+  import DiagnosisDialog from "./components/DiagnosisDialog.svelte";
   import { errorText } from "./lib/api";
 
   type Tab = "params" | "headers" | "auth" | "body" | "cookies" | "settings";
@@ -89,6 +90,7 @@
     {#if wb.importText !== null}<ImportDialog />{/if}
     {#if wb.preferencesOpen}<PreferencesDialog />{/if}
     {#if wb.exporting}<ExportDialog target={wb.exporting} />{/if}
+    {#if wb.diagnosing}<DiagnosisDialog />{/if}
     {#key wb.dialog}{#if wb.dialog}<FormDialog spec={wb.dialog} />{/if}{/key}
   {:else}
     <p class="muted">Carregando…</p>

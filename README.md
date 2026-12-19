@@ -26,6 +26,7 @@ crates/
 │       ├── format.rs     # reindentação de JSON/XML preservando os tokens
 │       ├── preview.rs    # regras de segurança do preview HTML (CSP, sandbox, <base>)
 │       ├── variables.rs  # {{variáveis}}: referências, resolução, ciclos e indefinidas
+│       ├── diagnostics.rs # resultado do diagnóstico de conexão
 │       ├── cookie_jar.rs # regras do pote de cookies (RFC 6265: domínio, caminho, expiração)
 │       ├── sensitive.rs  # localiza todos os campos com credenciais de um HttpRequest
 │       └── secret.rs     # Secret: nunca aparece em Debug/Display/logs
@@ -257,6 +258,19 @@ não são importáveis. O diálogo também reconhece uma coleção exportada pel
   manter os valores reais, com aviso; coleções nunca saem com credenciais. Os campos
   tratados são os mesmos que vão para o cofre.
 
+## Diagnóstico de conexão
+
+O botão **Diagnosticar** mede separadamente a resolução DNS, a conexão TCP e a
+negociação TLS do servidor da requisição (com as variáveis do ambiente resolvidas)
+e mostra a versão TLS, a cifra, o ALPN oferecido e negociado, se a cadeia é
+confiável para o host e cada certificado (assunto, emissor, validade, nomes, chave,
+série e SHA-256). Nenhuma requisição HTTP é enviada: a conexão é aberta, o TLS é
+negociado e a conexão é fechada. Respeita o timeout de conexão, as CAs adicionais,
+a opção de CAs do sistema, a validação TLS e o certificado de cliente da requisição.
+A cadeia aparece mesmo quando não é confiável (com o motivo); com certificado de
+cliente configurado, uma cadeia não confiável interrompe a negociação antes de o
+certificado ser enviado. Não entra no histórico.
+
 ## Usar pela CLI
 
 ```bash
@@ -299,10 +313,15 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
   ficam listados nas notas.
 * **Timeline:** o reqwest não expõe tempos separados de DNS, TCP e TLS. A timeline
   mostra preparação, envio, headers recebidos, primeiro byte, fim do corpo e
-  redirecionamentos.
+  redirecionamentos; os tempos separados vêm do **Diagnosticar**, que abre uma
+  conexão própria (os números podem diferir um pouco dos da execução).
+* **Diagnóstico:** conecta direto ao servidor, sem proxy (há nota quando a requisição
+  usa proxy). Usa o resolvedor do sistema e tenta os endereços na ordem retornada,
+  sem "Happy Eyeballs". Para detectar a recusa do certificado de cliente no TLS 1.3,
+  espera até 300 ms por um alerta após a negociação (fora do tempo medido).
 * **CONNECT** é enviado, mas não abre um túnel utilizável (aviso na validação).
-* **HTTP/3**: o suporte do reqwest ainda é instável (exige `--cfg reqwest_unstable`),
-  então a validação recusa e explica o motivo.
+* **HTTP/3**: o suporte do reqwest ainda é instável (na 0.13.5 continua exigindo
+  `--cfg reqwest_unstable`), então a validação recusa e explica o motivo.
 * **PFX/P12**: o rustls não lê PKCS#12, então o arquivo é convertido para PEM em
   memória (`p12-keystore`, Rust puro: PBES2/AES e os legados 3DES/RC2). Nada vai
   para o disco. Chaves aceitas: RSA, ECDSA P-256/P-384 e Ed25519. Chaves PEM
@@ -366,8 +385,8 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
 * **Banco local não cifrado:** URLs, nomes e corpos (se ativados) ficam em texto no
   SQLite; só as credenciais são cifradas.
 
-## Próximas etapas
+## Situação das etapas
 
-7. Em andamento: certificados PFX/P12, proxy global, Digest, OAuth 2.0, cookies
-   persistentes, importação de HAR e exportação já entregues; falta o diagnóstico de
-   DNS/TCP/TLS.
+7. Concluída: certificados PFX/P12, proxy global, Digest, OAuth 2.0, cookies
+   persistentes, importação de HAR, exportação e diagnóstico de conexão. HTTP/3 segue
+   indisponível até o reqwest estabilizá-lo.

@@ -136,6 +136,19 @@ async fn oauth_token(
     workspace::oauth_token(&executor, &executions, persistence.as_ref().ok(), &request, &call, open).await
 }
 
+/// Diagnóstico de conexão (DNS, TCP, TLS e cadeia de certificados), sem enviar
+/// requisição HTTP. Cancelável com `cancel_request(executionId)`.
+#[tauri::command]
+async fn diagnose_connection(
+    executions: tauri::State<'_, Executions>,
+    persistence: tauri::State<'_, workspace::Persistence>,
+    execution_id: String,
+    request: HttpRequest,
+    environment_id: Option<String>,
+) -> Result<workbench_core::diagnostics::ConnectionDiagnosis, ErrorView> {
+    workspace::diagnose(&executions, persistence.as_ref().ok(), &execution_id, &request, environment_id.as_deref()).await
+}
+
 /// Validação e prévia com as variáveis do ambiente escolhido resolvidas.
 #[tauri::command(async)]
 fn analyze_request(
@@ -318,6 +331,7 @@ pub fn run() {
             import_curl,
             looks_like_curl,
             import_kind,
+            diagnose_connection,
             har_summary,
             import_har_entry,
             export_request,

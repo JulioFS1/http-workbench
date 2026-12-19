@@ -65,6 +65,7 @@
     "allow-jar-delete",
     "allow-jar-clear",
     "allow-import-kind",
+    "allow-diagnose-connection",
     "allow-har-summary",
     "allow-import-har-entry",
     "allow-export-request",

@@ -58,6 +58,7 @@ const COMMANDS: &[&str] = &[
     "jar_delete",
     "jar_clear",
     "import_kind",
+    "diagnose_connection",
     "har_summary",
     "import_har_entry",
     "export_request",

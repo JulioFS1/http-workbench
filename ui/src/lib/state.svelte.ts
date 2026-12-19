@@ -71,6 +71,8 @@ class Workbench {
   dialog = $state<DialogSpec | null>(null);
   sidebar = $state<SidebarTab>("collections");
   preferencesOpen = $state(false);
+  /** Diálogo de diagnóstico de conexão aberto. */
+  diagnosing = $state(false);
   /** Diálogo de exportação aberto: a requisição do construtor ou uma coleção. */
   exporting = $state<{ kind: "request" } | { kind: "collection"; id: string; name: string } | null>(null);
   /** Obtenção de token OAuth em andamento (id para cancelar) e último erro. */

@@ -181,3 +181,21 @@ async fn mtls_without_client_certificate_fails_as_transport_error() {
     assert_eq!(err.kind, ErrorKind::Tls, "{}", err.message);
     assert!(err.message.contains("certificado de cliente"), "{}", err.message);
 }
+
+#[tokio::test]
+async fn diagnose_offers_client_certificate() {
+    let p = pki();
+    let port = spawn_mtls(&p).await;
+    let mut r = request(Method::Get, &format!("https://localhost:{port}/"));
+    r.settings.tls.extra_ca_certs.push(p.path("ca.pem"));
+    let d = workbench_executor::diagnose::diagnose(&r, &CancellationToken::new()).await.unwrap();
+    let tls_step = d.steps.last().unwrap();
+    assert!(!tls_step.ok, "sem certificado de cliente o servidor recusa: {tls_step:?}");
+    assert!(tls_step.detail.contains("certificado de cliente"), "{}", tls_step.detail);
+
+    r.settings.tls.client_identity = Some(ClientIdentity::Pem { cert_path: p.path("cliente.crt"), key_path: Some(p.path("cliente.key")) });
+    let d = workbench_executor::diagnose::diagnose(&r, &CancellationToken::new()).await.unwrap();
+    assert!(d.ok(), "{:#?}", d.steps);
+    let tls = d.tls.unwrap();
+    assert!(tls.verified && tls.client_certificate);
+}

@@ -254,6 +254,27 @@ fn store_jar(store: &Store, env: Option<&str>, response: &workbench_core::HttpRe
     }
 }
 
+/// Diagnóstico de conexão (DNS, TCP, TLS) com as variáveis do ambiente resolvidas e
+/// o proxy global aplicado (para as notas). Cancelável pelo mesmo id de execução.
+/// Não entra no histórico.
+pub async fn diagnose(
+    executions: &Executions,
+    store: Option<&Store>,
+    id: &str,
+    req: &HttpRequest,
+    env: Option<&str>,
+) -> Result<workbench_core::diagnostics::ConnectionDiagnosis, ErrorView> {
+    let (resolved, vars) = resolve_for_execution(store, req, env)?;
+    let token = executions.start(id);
+    let result = workbench_executor::diagnose::diagnose(&resolved, &token).await;
+    executions.finish(id);
+    result.map_err(|e| {
+        let mut view = ErrorView::from(e);
+        view.error.message = mask_secrets(&view.error.message, &vars.secret_values);
+        view
+    })
+}
+
 /// Tokens obtidos para preencher a aba Auth (a interface grava na requisição).
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, Serialize)]
@@ -493,6 +514,18 @@ mod tests {
         for h in store.list_history("", 10, 0).unwrap() {
             assert!(store.get_history(&h.id).unwrap().request.cookies.iter().all(|c| c.value != "valor-sessao-1"));
         }
+    }
+
+    #[tokio::test]
+    async fn diagnose_resolves_variables_and_skips_history() {
+        let base = server().await;
+        let (store, env) = setup(&base);
+        let d = diagnose(&Executions::default(), Some(&store), "d1", &req(), Some(&env)).await.unwrap();
+        assert!(d.ok() && d.tls.is_none());
+        assert!(d.connected_to.unwrap().starts_with("127.0.0.1:"));
+        assert!(store.list_history("", 10, 0).unwrap().is_empty());
+        let err = diagnose(&Executions::default(), Some(&store), "d2", &req(), None).await.unwrap_err();
+        assert_eq!(err.error.kind, ErrorKind::Validation);
     }
 
     #[tokio::test]

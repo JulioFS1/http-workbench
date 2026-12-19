@@ -23,10 +23,12 @@ getrandom.workspace = true
 sha2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tokio-rustls.workspace = true
+rustls-platform-verifier.workspace = true
+x509-parser.workspace = true
 
 [dev-dependencies]
 rcgen.workspace = true
-tokio-rustls.workspace = true
 p12-keystore.workspace = true
 axum.workspace = true
 serde_json.workspace = true

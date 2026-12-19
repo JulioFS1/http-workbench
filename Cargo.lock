@@ -6091,6 +6091,7 @@ dependencies = [
  "rcgen",
  "reqwest",
  "rustls",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "sha2",
@@ -6100,6 +6101,7 @@ dependencies = [
  "tokio-util",
  "url",
  "workbench-core",
+ "x509-parser",
 ]
 
 [[package]]
