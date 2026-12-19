@@ -270,8 +270,66 @@ pub fn import_curl(
     workbench_importer::curl::import_curl(text, dialect)
 }
 
+/// Formato de um texto a importar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum ImportKind {
+    Curl,
+    Har,
+    Collection,
+    Unknown,
+}
+
+pub fn import_kind(text: &str) -> ImportKind {
+    if crate::transfer::looks_like_collection(text) {
+        ImportKind::Collection
+    } else if workbench_importer::har::looks_like_har(text) {
+        ImportKind::Har
+    } else if looks_like_curl(text) {
+        ImportKind::Curl
+    } else {
+        ImportKind::Unknown
+    }
+}
+
 pub fn looks_like_curl(text: &str) -> bool {
     workbench_importer::curl::looks_like_curl(text)
+}
+
+/// Extensões aceitas ao gravar uma exportação (o caminho vem do diálogo de salvar).
+pub const EXPORT_EXTENSIONS: &[&str] = &["sh", "ps1", "har", "json", "txt"];
+/// Extensões aceitas ao abrir um arquivo para importar.
+pub const IMPORT_EXTENSIONS: &[&str] = &["har", "json", "txt", "sh", "ps1", "bat", "cmd"];
+/// Tamanho máximo de um arquivo de importação.
+pub const MAX_IMPORT_FILE: u64 = 64 * 1024 * 1024;
+
+fn extension_ok(path: &Path, allowed: &[&str]) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| allowed.iter().any(|a| a.eq_ignore_ascii_case(e)))
+}
+
+/// Grava o texto de uma exportação no caminho escolhido no diálogo de salvar. Só
+/// extensões de exportação são aceitas.
+pub fn save_text_file(path: &str, text: &str) -> Result<(), String> {
+    let p = Path::new(path);
+    if !extension_ok(p, EXPORT_EXTENSIONS) {
+        return Err(format!("Extensão não permitida para exportação. Use: {}.", EXPORT_EXTENSIONS.join(", ")));
+    }
+    std::fs::write(p, text).map_err(|e| format!("Não foi possível gravar '{path}': {e}"))
+}
+
+/// Lê um arquivo de importação (HAR, coleção JSON ou texto com um comando cURL).
+pub fn read_import_file(path: &str) -> Result<String, String> {
+    let p = Path::new(path);
+    if !extension_ok(p, IMPORT_EXTENSIONS) {
+        return Err(format!("Tipo de arquivo não suportado para importação. Use: {}.", IMPORT_EXTENSIONS.join(", ")));
+    }
+    let meta = std::fs::metadata(p).map_err(|e| format!("Não foi possível ler '{path}': {e}"))?;
+    if meta.len() > MAX_IMPORT_FILE {
+        return Err(format!("O arquivo tem {} MiB; o limite para importação é {} MiB.", meta.len() / 1024 / 1024, MAX_IMPORT_FILE / 1024 / 1024));
+    }
+    let bytes = std::fs::read(p).map_err(|e| format!("Não foi possível ler '{path}': {e}"))?;
+    String::from_utf8(bytes).map_err(|_| "O arquivo não está em UTF-8.".to_string())
 }
 
 pub fn split_url(full: &str) -> UrlParts {

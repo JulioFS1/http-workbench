@@ -57,7 +57,7 @@ pub struct PreparedRequest {
     pub url: String,
     /// Headers na ordem de envio, repetições preservadas.
     pub headers: Vec<Header>,
-    /// Nomes de parâmetros de URL que carregam credenciais.
+    /// Nomes de parâmetros de URL que carregam credenciais (mascarados na exibição).
     pub sensitive_query: Vec<String>,
 }
 
@@ -134,7 +134,14 @@ impl HttpRequest {
             method: self.method.clone(),
             url,
             headers,
-            sensitive_query: auth.query.into_iter().map(|q| q.name).collect(),
+            // Parâmetros da autenticação e os que têm nome de credencial (token,
+            // api_key...), os mesmos que vão para o cofre ao salvar.
+            sensitive_query: auth
+                .query
+                .into_iter()
+                .map(|q| q.name)
+                .chain(self.query.iter().filter(|q| crate::sensitive::is_sensitive_param(&q.name)).map(|q| q.name.clone()))
+                .collect(),
         }
     }
 }

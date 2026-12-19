@@ -237,6 +237,7 @@
       </button>
       <span class="row-actions">
         <button class="icon" onclick={() => newFolder(t.collection.id, null)} title="Nova pasta">+</button>
+        <button class="icon" onclick={() => (wb.exporting = { kind: "collection", id: t.collection.id, name: t.collection.name })} title="Exportar coleção">⇩</button>
         <button class="icon" onclick={() => editCollection(t)} title="Editar">✎</button>
         <button class="icon" onclick={() => removeCollection(t)} title="Excluir">🗑</button>
       </span>

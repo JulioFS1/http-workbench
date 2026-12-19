@@ -46,6 +46,7 @@
     <button type="button" onclick={() => wb.save().catch((e) => (wb.notices = [errorText(e)]))} disabled={!!wb.loaded && !wb.dirty} title="Salvar (Ctrl+S)">Salvar</button>
     <button type="button" onclick={() => wb.saveAs()} title="Salvar como novo modelo">Salvar como…</button>
   {/if}
+  <button type="button" onclick={() => (wb.exporting = { kind: "request" })} title="Exportar como cURL ou HAR">Exportar…</button>
 </div>
 <form class="request-bar" onsubmit={(e) => { e.preventDefault(); wb.send(); }}>
   <select class="method" value={customMode || !isStandard ? "__custom" : req.method} onchange={(e) => chooseMethod(e.currentTarget.value)} aria-label="Método">
@@ -64,7 +65,7 @@
     aria-label="URL"
     spellcheck="false"
   />
-  <button type="button" onclick={() => (wb.importText = "")} title="Importar comando cURL">Importar</button>
+  <button type="button" onclick={() => (wb.importText = "")} title="Importar cURL, HAR ou coleção">Importar</button>
   {#if wb.running}
     <button type="button" class="danger" onclick={() => wb.cancel()}>Cancelar</button>
   {:else}

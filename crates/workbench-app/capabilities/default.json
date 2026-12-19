@@ -64,6 +64,15 @@
     "allow-jar-set-value",
     "allow-jar-delete",
     "allow-jar-clear",
+    "allow-import-kind",
+    "allow-har-summary",
+    "allow-import-har-entry",
+    "allow-export-request",
+    "allow-save-text-file",
+    "allow-read-import-file",
+    "allow-export-collection",
+    "allow-import-collection-file",
+    "allow-import-har-collection",
     "allow-oauth-token"
   ]
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-har-summary"
+description = "Enables the har_summary command without any pre-configured scope."
+commands.allow = ["har_summary"]
+
+[[permission]]
+identifier = "deny-har-summary"
+description = "Denies the har_summary command without any pre-configured scope."
+commands.deny = ["har_summary"]

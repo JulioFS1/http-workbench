@@ -3,6 +3,7 @@
 //! Cada comando só desempacota os argumentos e delega a `workbench-storage`.
 //! Todos rodam fora da thread principal (`async`), pois acessam o disco.
 
+use crate::transfer;
 use crate::workspace::{self, Persistence, StorageStatus};
 use tauri::State;
 use workbench_core::{HttpRequest, ProxyMode};
@@ -229,4 +230,27 @@ pub fn jar_delete(p: State<'_, Persistence>, id: String) -> R<()> {
 #[tauri::command(async)]
 pub fn jar_clear(p: State<'_, Persistence>, environment_id: Option<String>) -> R<usize> {
     Ok(db(&p)?.jar_clear(environment_id.as_deref())?)
+}
+
+// ---- Exportar e importar coleções ------------------------------------------------
+
+#[tauri::command(async)]
+pub fn export_collection(
+    p: State<'_, Persistence>,
+    id: String,
+    mode: workbench_importer::export::CredentialMode,
+) -> R<transfer::CollectionExport> {
+    Ok(transfer::export_collection(db(&p)?, &id, mode)?)
+}
+
+/// Importa um arquivo de coleção do Workbench como uma nova coleção.
+#[tauri::command(async)]
+pub fn import_collection_file(p: State<'_, Persistence>, text: String) -> R<transfer::CollectionImport> {
+    Ok(transfer::import_collection(db(&p)?, &text)?)
+}
+
+/// Importa todas as entradas de um HAR como uma nova coleção.
+#[tauri::command(async)]
+pub fn import_har_collection(p: State<'_, Persistence>, text: String, name: String) -> R<transfer::CollectionImport> {
+    Ok(transfer::import_har_collection(db(&p)?, &text, &name)?)
 }

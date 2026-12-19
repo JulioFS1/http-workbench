@@ -7,6 +7,7 @@
 pub mod api;
 pub mod preview;
 pub mod storage_cmds;
+pub mod transfer;
 pub mod workspace;
 
 use api::{AppDefaults, ErrorView, Executions, FileInfo, PreparedView, ResponseStore, ResponseView, UrlParts};
@@ -33,6 +34,45 @@ fn import_curl(
 #[tauri::command]
 fn looks_like_curl(text: String) -> bool {
     api::looks_like_curl(&text)
+}
+
+#[tauri::command]
+fn import_kind(text: String) -> api::ImportKind {
+    api::import_kind(&text)
+}
+
+/// Entradas de um HAR, para o usuário escolher (URLs com credenciais mascaradas).
+#[tauri::command]
+fn har_summary(text: String) -> Result<workbench_importer::har::HarSummary, workbench_importer::ImportError> {
+    workbench_importer::har::har_summary(&text)
+}
+
+#[tauri::command]
+fn import_har_entry(text: String, index: usize) -> Result<workbench_importer::ImportOutcome, workbench_importer::ImportError> {
+    workbench_importer::har::import_har_entry(&text, index)
+}
+
+/// Requisição do construtor → cURL (Bash/PowerShell) ou HAR, com as credenciais
+/// tratadas conforme `mode`.
+#[tauri::command]
+fn export_request(
+    request: HttpRequest,
+    format: workbench_importer::export::ExportFormat,
+    mode: workbench_importer::export::CredentialMode,
+) -> workbench_importer::export::ExportOutcome {
+    workbench_importer::export::export_request(&request, format, mode, workspace::now_ms())
+}
+
+/// Grava uma exportação no caminho escolhido no diálogo de salvar.
+#[tauri::command(async)]
+fn save_text_file(path: String, text: String) -> Result<(), String> {
+    api::save_text_file(&path, &text)
+}
+
+/// Lê o arquivo escolhido no diálogo de abrir, para importar.
+#[tauri::command(async)]
+fn read_import_file(path: String) -> Result<String, String> {
+    api::read_import_file(&path)
 }
 
 #[tauri::command]
@@ -277,6 +317,12 @@ pub fn run() {
             app_defaults,
             import_curl,
             looks_like_curl,
+            import_kind,
+            har_summary,
+            import_har_entry,
+            export_request,
+            save_text_file,
+            read_import_file,
             split_url,
             join_url,
             validate_request,
@@ -329,6 +375,9 @@ pub fn run() {
             storage_cmds::jar_set_value,
             storage_cmds::jar_delete,
             storage_cmds::jar_clear,
+            storage_cmds::export_collection,
+            storage_cmds::import_collection_file,
+            storage_cmds::import_har_collection,
         ])
         .run(tauri::generate_context!())
         .expect("falha ao iniciar o HTTP Workbench");

@@ -57,6 +57,15 @@ const COMMANDS: &[&str] = &[
     "jar_set_value",
     "jar_delete",
     "jar_clear",
+    "import_kind",
+    "har_summary",
+    "import_har_entry",
+    "export_request",
+    "save_text_file",
+    "read_import_file",
+    "export_collection",
+    "import_collection_file",
+    "import_har_collection",
 ];
 
 fn main() {

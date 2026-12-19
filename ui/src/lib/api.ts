@@ -24,6 +24,13 @@ import type { OAuthTokens } from "./bindings/OAuthTokens";
 import type { TokenAction } from "./bindings/TokenAction";
 import type { GlobalProxy } from "./bindings/GlobalProxy";
 import type { StoredCookie } from "./bindings/StoredCookie";
+import type { ImportKind } from "./bindings/ImportKind";
+import type { HarSummary } from "./bindings/HarSummary";
+import type { ExportFormat } from "./bindings/ExportFormat";
+import type { CredentialMode } from "./bindings/CredentialMode";
+import type { ExportOutcome } from "./bindings/ExportOutcome";
+import type { CollectionExport } from "./bindings/CollectionExport";
+import type { CollectionImport } from "./bindings/CollectionImport";
 import type { ProxyMode } from "./bindings/ProxyMode";
 import type { HistoryDetail } from "./bindings/HistoryDetail";
 import type { HistoryEntry } from "./bindings/HistoryEntry";
@@ -163,3 +170,17 @@ export const jarClear = (environmentId: string | null) => invoke<number>("jar_cl
  *  cancela com `cancelRequest(executionId)`. Erros chegam como `ErrorView`. */
 export const oauthToken = (executionId: string, request: HttpRequest, environmentId: string | null, action: TokenAction) =>
   invoke<OAuthTokens>("oauth_token", { request, call: { execution_id: executionId, environment_id: environmentId, action } });
+
+// Importar e exportar (HAR, coleções, cURL).
+export const importKind = (text: string) => invoke<ImportKind>("import_kind", { text });
+export const harSummary = (text: string) => invoke<HarSummary>("har_summary", { text });
+export const importHarEntry = (text: string, index: number) => invoke<ImportOutcome>("import_har_entry", { text, index });
+export const importHarCollection = (text: string, name: string) => invoke<CollectionImport>("import_har_collection", { text, name });
+export const importCollectionFile = (text: string) => invoke<CollectionImport>("import_collection_file", { text });
+export const exportRequest = (request: HttpRequest, format: ExportFormat, mode: CredentialMode) =>
+  invoke<ExportOutcome>("export_request", { request, format, mode });
+export const exportCollection = (id: string, mode: CredentialMode) => invoke<CollectionExport>("export_collection", { id, mode });
+/** Grava no caminho escolhido no diálogo de salvar (só extensões de exportação). */
+export const saveTextFile = (path: string, text: string) => invoke<void>("save_text_file", { path, text });
+/** Lê o arquivo escolhido no diálogo de abrir. */
+export const readImportFile = (path: string) => invoke<string>("read_import_file", { path });

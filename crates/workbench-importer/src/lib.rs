@@ -4,10 +4,14 @@
 //! [`workbench_core::HttpRequest`]. Nada é executado: o texto é apenas
 //! interpretado por parsers próprios.
 //!
-//! Formatos: cURL (Bash, PowerShell e Windows CMD). Novos formatos (HAR, coleções
-//! do Postman) implementam [`Importer`] e reaproveitam [`ImportOutcome`].
+//! Formatos: cURL (Bash, PowerShell e Windows CMD) e HAR 1.2 ([`har`], que tem
+//! várias entradas). Novos formatos implementam [`Importer`] (ou, se tiverem várias
+//! requisições, seguem o modelo de [`har`]) e reaproveitam [`ImportOutcome`].
 
 pub mod curl;
+pub mod export;
+pub mod har;
+pub mod normalize;
 
 use serde::{Deserialize, Serialize};
 use workbench_core::HttpRequest;

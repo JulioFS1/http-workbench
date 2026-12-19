@@ -1,6 +1,6 @@
 [package]
 name = "workbench-importer"
-description = "Importadores do HTTP Workbench (cURL; extensível para HAR e Postman)."
+description = "Importadores e exportadores do HTTP Workbench (cURL e HAR)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,7 @@ workbench-core.workspace = true
 serde.workspace = true
 base64.workspace = true
 percent-encoding.workspace = true
+serde_json.workspace = true
 ts-rs = { workspace = true, optional = true }
 
 [features]
@@ -20,4 +21,3 @@ ts = ["dep:ts-rs", "workbench-core/ts"]
 workbench-executor.workspace = true
 tokio.workspace = true
 axum.workspace = true
-serde_json.workspace = true

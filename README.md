@@ -38,7 +38,8 @@ crates/
 │       ├── proxy.rs      # direto / sistema / personalizado (HTTP, HTTPS, SOCKS5) com auth
 │       ├── redirect.rs   # política com registro da cadeia de redirecionamentos
 │       └── cookies.rs    # leitura de Set-Cookie
-├── workbench-importer/   # trait Importer; curl/ (tokenize.rs: Bash/PowerShell/CMD, options.rs, mod.rs)
+├── workbench-importer/   # trait Importer; curl/ (tokenize.rs: Bash/PowerShell/CMD, options.rs, mod.rs),
+│                         # har.rs, normalize.rs (regras comuns) e export/ (cURL, HAR, tratamento de credenciais)
 ├── workbench-storage/    # persistência SQLite (rusqlite, migrações por user_version)
 │   └── src/
 │       ├── db.rs         # esquema e migrações
@@ -50,7 +51,8 @@ crates/
 │       └── history.rs    # histórico com retenção e privacidade configuráveis
 ├── workbench-cli/        # binário `workbench` para usar o motor sem interface
 └── workbench-app/        # app Tauri 2: comandos finos (src/lib.rs, src/storage_cmds.rs) sobre
-                          # src/api.rs, src/preview.rs e src/workspace.rs (execução + variáveis + histórico)
+                          # src/api.rs, src/preview.rs, src/workspace.rs (execução + variáveis + histórico)
+                          # e src/transfer.rs (exportar/importar coleções, HAR como coleção)
 ui/                       # frontend Svelte 5 + TypeScript (Vite)
 └── src/
     ├── lib/bindings/     # tipos TS GERADOS dos modelos Rust (ts-rs) — não editar
@@ -226,10 +228,34 @@ redirecionamentos, sem `--compressed` não envia `Accept-Encoding`, `-d` usa
 `application/x-www-form-urlencoded`); headers repetidos e a query original são
 preservados; o corpo é mantido byte a byte. Um `Authorization: Bearer/Basic` único
 é movido para a aba Auth e um header `Cookie` para a aba Cookies, com nota.
-Opções desconhecidas ou sem equivalente (`--digest`, `--resolve`, `--cookie-jar`,
+Opções desconhecidas ou sem equivalente (`--ntlm`, `--resolve`, `--cookie-jar`,
 arquivos `@arquivo` que precisariam ser lidos...) geram avisos; opções de saída
 do terminal (`-s`, `-v`, `-o`...) geram uma nota. Os avisos nunca mostram senhas
 ou tokens.
+
+## Importar HAR e coleções
+
+O mesmo diálogo **Importar** aceita um HAR (colado ou por **Abrir arquivo…**) e
+lista as entradas, com valores de parâmetros sensíveis mascarados. Uma entrada vai
+para o construtor, ou **Importar todas como coleção** cria uma coleção nova. A URL é
+usada como gravada (codificação original), pseudo-headers do HTTP/2 (`:authority`...)
+e headers gerados pelo motor (`Host`, `Content-Length`) saem com nota, e as regras de
+Authorization e Cookie são as mesmas do cURL. Entradas `data:`, `blob:` e CONNECT
+não são importáveis. O diálogo também reconhece uma coleção exportada pelo Workbench.
+
+## Exportar
+
+* **Requisição** (botão **Exportar…**): cURL para Bash ou PowerShell (`curl.exe`) e
+  HAR 1.2. O comando reproduz o que o motor envia: autenticação, cookies,
+  `Content-Type`, corpo byte a byte, `-L`/`--max-redirs`, `--compressed`, `-k`,
+  versão HTTP, proxy, CA, certificado de cliente e timeouts. O que não tem
+  equivalente vira nota. Basic e Digest saem como `-u`.
+* **Coleção** (⇩ na coleção): arquivo JSON com pastas e modelos, que pode ser
+  importado de volta.
+* **Credenciais**: trocar por `{{variável}}` (padrão; a lista de variáveis acompanha a
+  exportação), remover ou mascarar (`********`). Para uma requisição também é possível
+  manter os valores reais, com aviso; coleções nunca saem com credenciais. Os campos
+  tratados são os mesmos que vão para o cofre.
 
 ## Usar pela CLI
 
@@ -299,6 +325,16 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
   primeira requisição segue enquanto o host for o mesmo). Sem cofre disponível,
   nenhum cookie é guardado e a nota explica. `SameSite` é guardado e exibido, mas não
   filtra o envio (não há "site de origem" numa ferramenta de requisições).
+* **Exportação:** as variáveis `{{nome}}` da requisição não são resolvidas (o texto
+  sai com `{{nome}}`). O HAR exportado leva só a requisição (resposta com `status: 0`)
+  e, em multipart ou corpo de arquivo, só o nome do arquivo. Credenciais dentro de
+  corpos livres (JSON, texto) não são detectadas, como no cofre. O cURL aceita um só
+  `--cacert`, não tem timeout de leitura equivalente e usa as variáveis de ambiente
+  no lugar do proxy do sistema (há nota em cada caso). No Windows PowerShell 5.1,
+  aspas duplas em argumentos de programas externos são removidas: para JSON, use o
+  PowerShell 7.3+ ou o formato Bash.
+* **HAR importado:** o HAR não guarda o conteúdo de arquivos enviados em multipart
+  (o campo é criado e o arquivo precisa ser escolhido) nem corpos binários.
 * Cada execução cria um cliente novo, então não há reaproveitamento de conexão
   entre execuções.
 * **Limites de visualização:** a interface recebe até 2 MiB de texto do corpo. Acima
@@ -332,6 +368,6 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
 
 ## Próximas etapas
 
-7. Em andamento: certificados PFX/P12, proxy global, Digest, OAuth 2.0 e cookies
-   persistentes já entregues; faltam importação de HAR, exportação (JSON, cURL, HAR)
-   e diagnóstico de DNS/TCP/TLS.
+7. Em andamento: certificados PFX/P12, proxy global, Digest, OAuth 2.0, cookies
+   persistentes, importação de HAR e exportação já entregues; falta o diagnóstico de
+   DNS/TCP/TLS.

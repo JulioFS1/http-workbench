@@ -10,8 +10,7 @@
 mod options;
 pub mod tokenize;
 
-use crate::{ImportError, ImportIssue, ImportOutcome, ImportSeverity, Importer};
-use base64::Engine as _;
+use crate::{ImportError, ImportIssue, ImportOutcome, ImportSeverity, Importer, normalize};
 use options::{Kind, Parsed};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 
@@ -189,7 +188,7 @@ impl Builder {
             "cookie" => {
                 self.cookie_option = true;
                 if v.contains('=') {
-                    self.cookies.extend(parse_cookie_pairs(&v));
+                    self.cookies.extend(normalize::parse_cookie_pairs(&v));
                 } else {
                     self.warn(Some(w), "O argumento de -b/--cookie é um arquivo de cookies, que não foi lido. Adicione os cookies manualmente.");
                 }
@@ -614,73 +613,31 @@ impl Builder {
         self.headers.iter().rev().find(|h| h.is("content-type")).map(|h| h.value.to_ascii_lowercase())
     }
 
-    /// Escolhe o tipo de corpo pelo Content-Type (para ter formatação e validação no
-    /// editor), mantendo o conteúdo exatamente como veio.
+    /// Escolhe o tipo de corpo pelo Content-Type, mantendo o conteúdo como veio.
     fn text_body(&self, content: String) -> Body {
-        match self.content_type() {
-            Some(ct) if ct.contains("json") => Body::Json { content },
-            Some(ct) if ct.contains("xml") => Body::Xml { content },
-            Some(ct) if ct.starts_with("text/html") => Body::Html { content },
-            Some(ct) if ct.starts_with("text/plain") => Body::Text { content },
-            Some(_) => Body::Raw { content, content_type: None },
-            None => Body::Raw { content, content_type: Some(default_data_type(self.json).to_string()) },
-        }
+        normalize::text_body(self.content_type().as_deref(), content, default_data_type(self.json))
     }
 
-    /// Converte um único `Authorization: Bearer|Basic ...` em configuração da aba
-    /// Auth (onde fica mascarado e, na Etapa 6, protegido no cofre).
     fn auth_from_header(&mut self) -> Auth {
-        let idx: Vec<usize> = self.headers.iter().enumerate().filter(|(_, h)| h.is("authorization")).map(|(i, _)| i).collect();
-        let [i] = idx.as_slice() else { return Auth::None };
-        let value = self.headers[*i].value.trim().to_string();
-        let Some((scheme, cred)) = value.split_once(' ') else { return Auth::None };
-        let cred = cred.trim();
-        let auth = if scheme.eq_ignore_ascii_case("bearer") && !cred.is_empty() {
-            Some(Auth::Bearer { token: Secret::new(cred), prefix: (scheme != "Bearer").then(|| scheme.to_string()) })
-        } else if scheme.eq_ignore_ascii_case("basic") {
-            base64::engine::general_purpose::STANDARD
-                .decode(cred)
-                .ok()
-                .and_then(|b| String::from_utf8(b).ok())
-                .and_then(|s| s.split_once(':').map(|(u, p)| (u.to_string(), p.to_string())))
-                .map(|(u, p)| Auth::Basic { username: u, password: Secret::new(p) })
-        } else {
-            None
-        };
-        match auth {
-            Some(a) => {
-                self.headers.remove(*i);
-                self.info(Some("-H"), format!("O header Authorization ({scheme}) foi movido para a aba Auth, onde fica mascarado."));
-                a
+        match normalize::auth_from_headers(&mut self.headers) {
+            Some((auth, msg)) => {
+                self.info(Some("-H"), msg);
+                auth
             }
             None => Auth::None,
         }
     }
 
     fn cookies_from_header(&mut self) {
-        let idx: Vec<usize> = self.headers.iter().enumerate().filter(|(_, h)| h.is("cookie")).map(|(i, _)| i).collect();
-        let [i] = idx.as_slice() else { return };
-        let value = self.headers[*i].value.clone();
-        let pairs = parse_cookie_pairs(&value);
-        if pairs.is_empty() || value.split(';').filter(|s| !s.trim().is_empty()).count() != pairs.len() {
-            return; // formato inesperado: mantém o header original
+        if let Some((cookies, msg)) = normalize::cookies_from_headers(&mut self.headers) {
+            self.cookies = cookies;
+            self.info(Some("-H"), msg);
         }
-        self.headers.remove(*i);
-        self.cookies = pairs;
-        self.info(Some("-H"), "O header Cookie foi convertido para a aba Cookies.");
     }
 }
 
 fn default_data_type(json: bool) -> &'static str {
     if json { "application/json" } else { "application/x-www-form-urlencoded" }
-}
-
-fn parse_cookie_pairs(v: &str) -> Vec<RequestCookie> {
-    v.split(';')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .filter_map(|pair| pair.split_once('=').map(|(n, val)| RequestCookie::new(n.trim(), val.trim())))
-        .collect()
 }
 
 fn with_default_scheme(v: &str, scheme: &str) -> String {
