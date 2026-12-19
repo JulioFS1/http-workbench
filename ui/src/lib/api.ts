@@ -23,6 +23,7 @@ import type { Folder } from "./bindings/Folder";
 import type { OAuthTokens } from "./bindings/OAuthTokens";
 import type { TokenAction } from "./bindings/TokenAction";
 import type { GlobalProxy } from "./bindings/GlobalProxy";
+import type { StoredCookie } from "./bindings/StoredCookie";
 import type { ProxyMode } from "./bindings/ProxyMode";
 import type { HistoryDetail } from "./bindings/HistoryDetail";
 import type { HistoryEntry } from "./bindings/HistoryEntry";
@@ -147,6 +148,16 @@ export const setHistorySettings = (settings: HistorySettings) => invoke<void>("s
 export const globalProxy = () => invoke<GlobalProxy>("global_proxy");
 /** Retorna as credenciais que não puderam ir para o cofre. */
 export const setGlobalProxy = (proxy: ProxyMode) => invoke<string[]>("set_global_proxy", { proxy });
+
+// Pote de cookies persistente (por ambiente; `null` = sem ambiente).
+export const cookieJarEnabled = () => invoke<boolean>("cookie_jar_enabled");
+export const setCookieJarEnabled = (enabled: boolean) => invoke<void>("set_cookie_jar_enabled", { enabled });
+export const jarList = (environmentId: string | null) => invoke<StoredCookie[]>("jar_list", { environmentId });
+/** Lê o valor do cofre: chame só quando o usuário pedir para ver. */
+export const jarValue = (id: string) => invoke<string>("jar_value", { id });
+export const jarSetValue = (id: string, value: string) => invoke<void>("jar_set_value", { id, value });
+export const jarDelete = (id: string) => invoke<void>("jar_delete", { id });
+export const jarClear = (environmentId: string | null) => invoke<number>("jar_clear", { environmentId });
 
 /** Obtém/renova o token OAuth 2.0. No Authorization Code abre o navegador do sistema;
  *  cancela com `cancelRequest(executionId)`. Erros chegam como `ErrorView`. */

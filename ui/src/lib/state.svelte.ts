@@ -66,7 +66,7 @@ class Workbench {
   usedVariables = $state<string[]>([]);
   /** Avisos de persistência (credenciais não gravadas, corpo ausente no histórico...). */
   notices = $state<string[]>([]);
-  /** Incrementado a cada execução, para a lista do histórico recarregar. */
+  /** Incrementado a cada execução, para o histórico e o pote de cookies recarregarem. */
   historyVersion = $state(0);
   dialog = $state<DialogSpec | null>(null);
   sidebar = $state<SidebarTab>("collections");

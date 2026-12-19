@@ -50,6 +50,13 @@ const COMMANDS: &[&str] = &[
     "set_history_settings",
     "global_proxy",
     "set_global_proxy",
+    "cookie_jar_enabled",
+    "set_cookie_jar_enabled",
+    "jar_list",
+    "jar_value",
+    "jar_set_value",
+    "jar_delete",
+    "jar_clear",
 ];
 
 fn main() {

@@ -18,6 +18,7 @@ workbench-core.workspace = true
 workbench-executor.workspace = true
 workbench-importer.workspace = true
 workbench-storage.workspace = true
+url.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 base64.workspace = true

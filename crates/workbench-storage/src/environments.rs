@@ -164,7 +164,8 @@ impl Store {
             self.set_active_environment(None)?;
         }
         self.tx(|c, _| {
-            let secrets = secret_ids_of(c, Some(id))?;
+            let mut secrets = secret_ids_of(c, Some(id))?;
+            secrets.extend(crate::cookies::secret_ids(c, Some(id))?);
             let n = c.execute("DELETE FROM environments WHERE id = ?1", [id])?;
             if n == 0 {
                 return Err(StorageError::NotFound("ambiente".into()));

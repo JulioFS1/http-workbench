@@ -3,6 +3,7 @@
 //! Persistência do HTTP Workbench em SQLite:
 //! - [`collections`]: coleções, pastas e modelos de requisição;
 //! - [`environments`]: variáveis globais e ambientes;
+//! - [`cookies`]: pote de cookies persistente por ambiente;
 //! - [`history`]: histórico de execuções, com retenção configurável;
 //! - [`vault`]: cofre de segredos cifrados (chave no armazenamento seguro do SO);
 //! - [`seal`]: retirada/devolução das credenciais de uma requisição.
@@ -11,6 +12,7 @@
 //! os valores sensíveis são descartados e a operação informa quais foram.
 
 pub mod collections;
+pub mod cookies;
 pub mod db;
 pub mod environments;
 pub mod history;
@@ -24,6 +26,7 @@ use std::sync::Mutex;
 use vault::{KeyProvider, Vault, VaultStatus};
 
 pub use collections::{Collection, CollectionTree, Folder, ModelSummary, NewModel, SavedModel};
+pub use cookies::{JarUpdate, StoredCookie};
 pub use environments::{Environment, ResolvedVariables, Variable, VariableInput, VariableSet};
 pub use preferences::GlobalProxy;
 pub use history::{HistoryDetail, HistoryEntry, HistoryRecord, HistorySettings};

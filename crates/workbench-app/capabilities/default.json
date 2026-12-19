@@ -57,6 +57,13 @@
     "allow-set-history-settings",
     "allow-global-proxy",
     "allow-set-global-proxy",
+    "allow-cookie-jar-enabled",
+    "allow-set-cookie-jar-enabled",
+    "allow-jar-list",
+    "allow-jar-value",
+    "allow-jar-set-value",
+    "allow-jar-delete",
+    "allow-jar-clear",
     "allow-oauth-token"
   ]
 }

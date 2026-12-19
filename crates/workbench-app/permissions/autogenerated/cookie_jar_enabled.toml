@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cookie-jar-enabled"
+description = "Enables the cookie_jar_enabled command without any pre-configured scope."
+commands.allow = ["cookie_jar_enabled"]
+
+[[permission]]
+identifier = "deny-cookie-jar-enabled"
+description = "Denies the cookie_jar_enabled command without any pre-configured scope."
+commands.deny = ["cookie_jar_enabled"]

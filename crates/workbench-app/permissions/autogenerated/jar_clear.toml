@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-jar-clear"
+description = "Enables the jar_clear command without any pre-configured scope."
+commands.allow = ["jar_clear"]
+
+[[permission]]
+identifier = "deny-jar-clear"
+description = "Denies the jar_clear command without any pre-configured scope."
+commands.deny = ["jar_clear"]

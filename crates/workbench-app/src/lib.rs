@@ -197,6 +197,8 @@ fn open_storage(app: &tauri::AppHandle) -> workspace::Persistence {
     let store = workbench_storage::Store::open(&dir.join("workbench.db"), &workbench_storage::vault::OsKeyring)
         .map_err(|e| e.to_string())?;
     store.seed_default_environments().map_err(|e| e.to_string())?;
+    // Cookies de sessão não sobrevivem ao fechamento do app (como num navegador).
+    store.jar_clear_session().map_err(|e| e.to_string())?;
     Ok(store)
 }
 
@@ -320,6 +322,13 @@ pub fn run() {
             storage_cmds::set_history_settings,
             storage_cmds::global_proxy,
             storage_cmds::set_global_proxy,
+            storage_cmds::cookie_jar_enabled,
+            storage_cmds::set_cookie_jar_enabled,
+            storage_cmds::jar_list,
+            storage_cmds::jar_value,
+            storage_cmds::jar_set_value,
+            storage_cmds::jar_delete,
+            storage_cmds::jar_clear,
         ])
         .run(tauri::generate_context!())
         .expect("falha ao iniciar o HTTP Workbench");

@@ -26,6 +26,7 @@ crates/
 │       ├── format.rs     # reindentação de JSON/XML preservando os tokens
 │       ├── preview.rs    # regras de segurança do preview HTML (CSP, sandbox, <base>)
 │       ├── variables.rs  # {{variáveis}}: referências, resolução, ciclos e indefinidas
+│       ├── cookie_jar.rs # regras do pote de cookies (RFC 6265: domínio, caminho, expiração)
 │       ├── sensitive.rs  # localiza todos os campos com credenciais de um HttpRequest
 │       └── secret.rs     # Secret: nunca aparece em Debug/Display/logs
 ├── workbench-executor/   # Motor: reqwest 0.13 + rustls + tokio
@@ -45,6 +46,7 @@ crates/
 │       ├── seal.rs       # HttpRequest → JSON sem credenciais + referências ao cofre (e volta)
 │       ├── collections.rs # coleções, pastas, modelos (criar, salvar, duplicar, mover, buscar)
 │       ├── environments.rs # variáveis globais e por ambiente, ambiente ativo
+│       ├── cookies.rs    # pote de cookies persistente por ambiente (valores no cofre)
 │       └── history.rs    # histórico com retenção e privacidade configuráveis
 ├── workbench-cli/        # binário `workbench` para usar o motor sem interface
 └── workbench-app/        # app Tauri 2: comandos finos (src/lib.rs, src/storage_cmds.rs) sobre
@@ -198,6 +200,20 @@ no Linux, `~/Library/Application Support/dev.httpworkbench.app` no macOS).
   cofre ao salvar o modelo, junto com o client secret e o refresh token. Erros do
   provedor (`invalid_client`, `invalid_grant`...) aparecem explicados.
 
+## Cookies persistentes
+
+Na aba Cookies, "Manter cookies entre requisições" liga o pote (desligado por
+padrão). Com ele ligado, os `Set-Cookie` da resposta são guardados e reenviados nas
+próximas requisições conforme domínio, caminho, `Secure` e expiração (RFC 6265).
+Há um pote por ambiente (e um para "sem ambiente"); excluir o ambiente leva junto
+os cookies. Os valores ficam no cofre e só são lidos quando a requisição é enviada
+ou quando o usuário clica para ver. Dá para editar o valor, excluir um cookie ou
+limpar o pote. Cookies de sessão (sem `Expires`/`Max-Age`) somem ao fechar o app.
+Os cookies da tabela manual têm prioridade sobre os do pote com o mesmo nome, e um
+header `Cookie` escrito à mão desliga o pote naquela requisição. As notas do
+"Enviado" dizem quais cookies foram enviados, guardados, removidos ou recusados. O
+histórico guarda a requisição do construtor, sem os cookies do pote.
+
 ## Importar cURL
 
 Clique em **Importar** ou cole um `curl ...` na barra de URL. O comando é apenas
@@ -233,7 +249,7 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
 | URL / query | parâmetros ordenados, repetidos, sem `=`, ativáveis; texto original preservado |
 | Headers | lista ordenada, repetidos, ativáveis, validação contra injeção CR/LF |
 | Auth | None, Basic, Bearer, API Key (header ou query), personalizada (headers/query) |
-| Cookies | envio manual; leitura de `Set-Cookie` na resposta |
+| Cookies | envio manual; leitura de `Set-Cookie` na resposta; pote persistente por ambiente (opcional) |
 | Body | none, raw, JSON, XML, text, HTML, form-urlencoded, multipart (texto + arquivos), binário de arquivo (streaming) |
 | Validação | JSON/XML sintático, corpo em GET/HEAD/TRACE (aviso, nunca descarta), arquivos inexistentes, TLS desligado, sem timeout... |
 | Execução | assíncrona, cancelável em qualquer fase, timeouts de conexão/leitura/total, retry desligado por padrão e nunca automático para métodos não idempotentes |
@@ -275,6 +291,14 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
   token não entram no histórico.
 * **Proxy global:** as requisições com proxy "Proxy global" usam o proxy das
   Preferências (⚙ na barra lateral; padrão: proxy do sistema). A senha fica no cofre.
+* **Pote de cookies:** sem a Public Suffix List, um `Domain` é aceito quando casa
+  com o host e tem um ponto (recusa `Domain=com`, mas aceitaria `Domain=co.uk` vindo
+  de `x.co.uk`). Só os `Set-Cookie` da resposta final são guardados: os recebidos em
+  respostas intermediárias de redirecionamento não são capturados, e os cookies do
+  pote não são recalculados para o destino de um redirecionamento (o `Cookie` da
+  primeira requisição segue enquanto o host for o mesmo). Sem cofre disponível,
+  nenhum cookie é guardado e a nota explica. `SameSite` é guardado e exibido, mas não
+  filtra o envio (não há "site de origem" numa ferramenta de requisições).
 * Cada execução cria um cliente novo, então não há reaproveitamento de conexão
   entre execuções.
 * **Limites de visualização:** a interface recebe até 2 MiB de texto do corpo. Acima
@@ -308,5 +332,6 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
 
 ## Próximas etapas
 
-7. OAuth 2.0, Digest, mTLS testado ponta a ponta, HAR, exportação de modelos (com
-   remoção ou mascaramento de credenciais) e cookies persistentes.
+7. Em andamento: certificados PFX/P12, proxy global, Digest, OAuth 2.0 e cookies
+   persistentes já entregues; faltam importação de HAR, exportação (JSON, cURL, HAR)
+   e diagnóstico de DNS/TCP/TLS.

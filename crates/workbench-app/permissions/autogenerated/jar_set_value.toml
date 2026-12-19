@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-jar-set-value"
+description = "Enables the jar_set_value command without any pre-configured scope."
+commands.allow = ["jar_set_value"]
+
+[[permission]]
+identifier = "deny-jar-set-value"
+description = "Denies the jar_set_value command without any pre-configured scope."
+commands.deny = ["jar_set_value"]

@@ -9,6 +9,7 @@
 //! O crate não depende de interface gráfica nem do motor HTTP: ele descreve *o que*
 //! deve ser enviado. O crate `workbench-executor` decide *como* enviar.
 
+pub mod cookie_jar;
 pub mod digest_auth;
 pub mod error;
 pub mod format;

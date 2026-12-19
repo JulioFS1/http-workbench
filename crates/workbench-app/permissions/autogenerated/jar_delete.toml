@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-jar-delete"
+description = "Enables the jar_delete command without any pre-configured scope."
+commands.allow = ["jar_delete"]
+
+[[permission]]
+identifier = "deny-jar-delete"
+description = "Denies the jar_delete command without any pre-configured scope."
+commands.deny = ["jar_delete"]

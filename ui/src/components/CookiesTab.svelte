@@ -1,6 +1,7 @@
 <script lang="ts">
   import { wb } from "../lib/state.svelte";
   import KeyValueTable from "./KeyValueTable.svelte";
+  import CookieJar from "./CookieJar.svelte";
   import type { RequestCookie } from "../lib/bindings/RequestCookie";
   const req = $derived(wb.request!);
 </script>
@@ -13,3 +14,4 @@
   create={() => ({ name: "", value: "", enabled: true })}
   isSecret={() => true}
 />
+<CookieJar />

@@ -6043,6 +6043,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tokio",
  "ts-rs",
+ "url",
  "uuid",
  "workbench-core",
  "workbench-executor",
@@ -6129,6 +6130,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "ts-rs",
+ "url",
  "uuid",
  "workbench-core",
 ]

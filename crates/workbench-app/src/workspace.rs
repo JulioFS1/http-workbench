@@ -157,16 +157,29 @@ pub async fn execute(
     req: &HttpRequest,
     ctx: &ExecContext,
 ) -> Result<ResponseView, ErrorView> {
-    let (resolved, vars) = resolve_for_execution(store, req, ctx.environment_id.as_deref())?;
+    let env = ctx.environment_id.as_deref();
+    let (mut resolved, vars) = resolve_for_execution(store, req, env)?;
     let display_url = mask_secrets(&resolved.prepare().masked_url(), &vars.secret_values);
+    let jar = store.filter(|s| s.cookie_jar_enabled().unwrap_or(false));
+    let mut jar_notes = Vec::new();
+    let mut secrets = vars.secret_values.clone();
+    if let Some(s) = jar {
+        let (notes, values) = apply_jar(s, env, &mut resolved, now_ms());
+        jar_notes = notes;
+        secrets.extend(values);
+    }
     let token: CancellationToken = executions.start(id);
     let result = executor.execute(&resolved, &token).await;
     executions.finish(id);
 
-    let secrets = &vars.secret_values;
+    let secrets = &secrets;
     match result {
         Ok(response) => {
             let mut view = ResponseView::from_response(id, &response);
+            if let Some(s) = jar {
+                jar_notes.extend(store_jar(s, env, &response, now_ms()));
+            }
+            view.sent.notes.extend(jar_notes);
             view.sent.url = mask_secrets(&view.sent.url, secrets);
             for h in &mut view.sent.headers {
                 h.value = mask_secrets(&h.value, secrets);
@@ -189,6 +202,55 @@ pub async fn execute(
             }
             Err(view)
         }
+    }
+}
+
+/// Acrescenta à cópia que será enviada os cookies do pote que casam com a URL.
+/// Cookies da aba Cookies com o mesmo nome têm prioridade; um header `Cookie`
+/// escrito à mão desliga o pote nesta requisição (para não enviar dois). Devolve
+/// as notas para o usuário e os valores acrescentados (para mascarar na exibição).
+fn apply_jar(store: &Store, env: Option<&str>, req: &mut HttpRequest, now: i64) -> (Vec<String>, Vec<String>) {
+    let Ok(url) = url::Url::parse(&req.prepare().url) else { return (Vec::new(), Vec::new()) };
+    if req.has_enabled_header("cookie") {
+        return (vec!["Pote de cookies: não aplicado, porque a requisição já tem um header Cookie escrito à mão.".into()], Vec::new());
+    }
+    let jar = match store.jar_cookies_for(env, &url, now) {
+        Ok(j) => j,
+        Err(e) => return (vec![format!("Pote de cookies: não foi possível ler os cookies guardados ({e}).")], Vec::new()),
+    };
+    let mut added = Vec::new();
+    let mut values = Vec::new();
+    for c in jar {
+        if req.cookies.iter().any(|m| m.enabled && m.name == c.name) || added.contains(&c.name) {
+            continue;
+        }
+        req.cookies.push(workbench_core::RequestCookie::new(c.name.clone(), c.value.clone()));
+        values.push(c.value);
+        added.push(c.name);
+    }
+    let notes = if added.is_empty() { Vec::new() } else { vec![format!("Pote de cookies: enviados {}.", added.join(", "))] };
+    (notes, values)
+}
+
+/// Guarda no pote os `Set-Cookie` da resposta final e resume o que mudou.
+fn store_jar(store: &Store, env: Option<&str>, response: &workbench_core::HttpResponse, now: i64) -> Vec<String> {
+    if response.cookies.is_empty() {
+        return Vec::new();
+    }
+    let Ok(url) = url::Url::parse(&response.final_url) else { return Vec::new() };
+    match store.jar_store(env, &url, &response.cookies, now) {
+        Ok(u) => {
+            let mut out = Vec::new();
+            if !u.stored.is_empty() {
+                out.push(format!("Pote de cookies: guardados {}.", u.stored.join(", ")));
+            }
+            if !u.deleted.is_empty() {
+                out.push(format!("Pote de cookies: removidos {}.", u.deleted.join(", ")));
+            }
+            out.extend(u.rejected.into_iter().map(|r| format!("Pote de cookies: recusado: {r}")));
+            out
+        }
+        Err(e) => vec![format!("Pote de cookies: não foi possível guardar os cookies recebidos ({e}).")],
     }
 }
 
@@ -386,6 +448,51 @@ mod tests {
         let p = a.prepared.unwrap();
         assert!(p.url.starts_with(&base) && !p.url.contains("segredo-123"));
         assert_eq!(a.variables, vec!["base", "tok"]);
+    }
+
+    #[tokio::test]
+    async fn cookie_jar_stores_and_resends_when_enabled() {
+        use axum::routing::get;
+        let app = axum::Router::new()
+            .route("/login", get(|| async { ([("set-cookie", "sid=valor-sessao-1; Path=/; Max-Age=600")], "ok").into_response() }))
+            .route("/eco", get(|h: axum::http::HeaderMap| async move { h.get("cookie").and_then(|v| v.to_str().ok()).unwrap_or("").to_string() }));
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        let store = Store::open_in_memory(&StaticKey([4; 32])).unwrap();
+        let run = |path: &str| {
+            let mut r = HttpRequest::new(Method::Get, &format!("{base}{path}"));
+            r.settings.proxy = ProxyMode::Direct;
+            r
+        };
+        let ctx = ExecContext::default();
+        let go = |r: HttpRequest| {
+            let store = &store;
+            let ctx = &ctx;
+            async move { execute(&Executor::default(), &Executions::default(), &ResponseStore::default(), Some(store), "1", &r, ctx).await.unwrap() }
+        };
+
+        // Desligado (padrão): nada é guardado.
+        go(run("/login")).await;
+        assert!(store.jar_list(None).unwrap().is_empty());
+
+        store.set_cookie_jar_enabled(true).unwrap();
+        let v = go(run("/login")).await;
+        assert!(v.sent.notes.iter().any(|n| n.contains("guardados sid")), "{:?}", v.sent.notes);
+        let v = go(run("/eco")).await;
+        assert_eq!(v.body_text, "sid=valor-sessao-1");
+        assert!(v.sent.headers.iter().all(|h| !h.value.contains("valor-sessao-1")), "valor mascarado na exibição");
+        assert!(v.sent.notes.iter().any(|n| n.contains("enviados sid")));
+
+        // O cookie da aba Cookies com o mesmo nome vence.
+        let mut manual = run("/eco");
+        manual.cookies.push(workbench_core::RequestCookie::new("sid", "manual"));
+        assert_eq!(go(manual).await.body_text, "sid=manual");
+
+        // O histórico guarda a requisição do construtor, sem os cookies do pote.
+        for h in store.list_history("", 10, 0).unwrap() {
+            assert!(store.get_history(&h.id).unwrap().request.cookies.iter().all(|c| c.value != "valor-sessao-1"));
+        }
     }
 
     #[tokio::test]

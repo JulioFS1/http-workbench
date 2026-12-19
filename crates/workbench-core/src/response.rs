@@ -52,6 +52,10 @@ pub struct ResponseCookie {
     pub domain: Option<String>,
     pub path: Option<String>,
     pub expires: Option<String>,
+    /// `Expires` em milissegundos desde a época (para o pote de cookies).
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    #[serde(default)]
+    pub expires_at_ms: Option<i64>,
     pub max_age_secs: Option<i64>,
     pub secure: bool,
     pub http_only: bool,

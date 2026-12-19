@@ -8,7 +8,7 @@ use tauri::State;
 use workbench_core::{HttpRequest, ProxyMode};
 use workbench_storage::{
     Collection, CollectionTree, Environment, Folder, GlobalProxy, HistoryDetail, HistoryEntry, HistorySettings, ModelSummary,
-    NewModel, SaveResult, SavedModel, Store, StorageErrorView, VariableInput, VariableSet,
+    NewModel, SaveResult, StoredCookie, SavedModel, Store, StorageErrorView, VariableInput, VariableSet,
 };
 
 type R<T> = Result<T, StorageErrorView>;
@@ -190,4 +190,43 @@ pub fn global_proxy(p: State<'_, Persistence>) -> R<GlobalProxy> {
 #[tauri::command(async)]
 pub fn set_global_proxy(p: State<'_, Persistence>, proxy: ProxyMode) -> R<Vec<String>> {
     Ok(db(&p)?.set_global_proxy(&proxy)?)
+}
+
+// ---- Pote de cookies -----------------------------------------------------------
+
+#[tauri::command(async)]
+pub fn cookie_jar_enabled(p: State<'_, Persistence>) -> R<bool> {
+    Ok(db(&p)?.cookie_jar_enabled()?)
+}
+
+#[tauri::command(async)]
+pub fn set_cookie_jar_enabled(p: State<'_, Persistence>, enabled: bool) -> R<()> {
+    Ok(db(&p)?.set_cookie_jar_enabled(enabled)?)
+}
+
+/// Cookies guardados do ambiente (`None` = sem ambiente), sem os valores.
+#[tauri::command(async)]
+pub fn jar_list(p: State<'_, Persistence>, environment_id: Option<String>) -> R<Vec<StoredCookie>> {
+    Ok(db(&p)?.jar_list(environment_id.as_deref())?)
+}
+
+/// Valor de um cookie, lido do cofre só quando o usuário pede para ver.
+#[tauri::command(async)]
+pub fn jar_value(p: State<'_, Persistence>, id: String) -> R<String> {
+    Ok(db(&p)?.jar_value(&id)?)
+}
+
+#[tauri::command(async)]
+pub fn jar_set_value(p: State<'_, Persistence>, id: String, value: String) -> R<()> {
+    Ok(db(&p)?.jar_set_value(&id, &value)?)
+}
+
+#[tauri::command(async)]
+pub fn jar_delete(p: State<'_, Persistence>, id: String) -> R<()> {
+    Ok(db(&p)?.jar_delete(&id)?)
+}
+
+#[tauri::command(async)]
+pub fn jar_clear(p: State<'_, Persistence>, environment_id: Option<String>) -> R<usize> {
+    Ok(db(&p)?.jar_clear(environment_id.as_deref())?)
 }

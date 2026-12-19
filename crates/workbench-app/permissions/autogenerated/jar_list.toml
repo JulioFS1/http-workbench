@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-jar-list"
+description = "Enables the jar_list command without any pre-configured scope."
+commands.allow = ["jar_list"]
+
+[[permission]]
+identifier = "deny-jar-list"
+description = "Denies the jar_list command without any pre-configured scope."
+commands.deny = ["jar_list"]

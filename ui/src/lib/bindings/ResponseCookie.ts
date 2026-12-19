@@ -3,7 +3,11 @@
 /**
  * Cookie recebido via `Set-Cookie`.
  */
-export type ResponseCookie = { name: string, value: string, domain: string | null, path: string | null, expires: string | null, max_age_secs: number | null, secure: boolean, http_only: boolean, same_site: string | null, 
+export type ResponseCookie = { name: string, value: string, domain: string | null, path: string | null, expires: string | null, 
+/**
+ * `Expires` em milissegundos desde a época (para o pote de cookies).
+ */
+expires_at_ms: number | null, max_age_secs: number | null, secure: boolean, http_only: boolean, same_site: string | null, 
 /**
  * Header original, intacto.
  */

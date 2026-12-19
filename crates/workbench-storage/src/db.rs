@@ -91,6 +91,25 @@ const MIGRATIONS: &[&str] = &[
         value TEXT NOT NULL
     );
     "#,
+    // 2: pote de cookies persistente (valores no cofre).
+    r#"
+    CREATE TABLE cookie_jar (
+        id              TEXT PRIMARY KEY,
+        environment_id  TEXT REFERENCES environments(id) ON DELETE CASCADE,
+        name            TEXT NOT NULL,
+        domain          TEXT NOT NULL,
+        host_only       INTEGER NOT NULL,
+        path            TEXT NOT NULL,
+        expires_at      INTEGER,
+        secure          INTEGER NOT NULL,
+        http_only       INTEGER NOT NULL,
+        same_site       TEXT,
+        value_secret_id TEXT NOT NULL,
+        created_at      INTEGER NOT NULL,
+        updated_at      INTEGER NOT NULL
+    );
+    CREATE INDEX cookie_jar_env ON cookie_jar(environment_id, domain);
+    "#,
 ];
 
 pub fn open(path: &std::path::Path) -> Result<Connection, StorageError> {
