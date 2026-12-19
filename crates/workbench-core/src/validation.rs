@@ -45,6 +45,8 @@ pub enum IssueCode {
     TlsVerificationDisabled,
     NoTimeout,
     RetryNonIdempotent,
+    OAuth2TokenMissing,
+    OAuth2TokenExpired,
 }
 
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -107,7 +109,36 @@ pub fn validate(req: &HttpRequest) -> ValidationReport {
     validate_headers(req, &mut r);
     validate_body(req, &mut r);
     validate_settings(req, &mut r);
+    validate_auth(req, &mut r);
     r
+}
+
+fn validate_auth(req: &HttpRequest, r: &mut ValidationReport) {
+    if let crate::Auth::OAuth2(cfg) = &req.auth {
+        if cfg.access_token.is_empty() {
+            r.warn(
+                IssueCode::OAuth2TokenMissing,
+                "auth",
+                "Nenhum token OAuth 2.0 obtido: use \"Obter token\" na aba Auth. Sem ele, a requisição vai sem Authorization.",
+            );
+        } else if let Some(exp) = cfg.expires_at {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0);
+            if exp <= now {
+                r.warn(
+                    IssueCode::OAuth2TokenExpired,
+                    "auth",
+                    if cfg.refresh_token.is_empty() {
+                        "O token OAuth 2.0 expirou. Obtenha um novo na aba Auth."
+                    } else {
+                        "O token OAuth 2.0 expirou. Use \"Renovar token\" na aba Auth."
+                    },
+                );
+            }
+        }
+    }
 }
 
 fn validate_url(req: &HttpRequest, r: &mut ValidationReport) {

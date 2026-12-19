@@ -34,11 +34,14 @@ mod cookies;
 mod proxy;
 mod redirect;
 mod tls;
+pub mod oauth;
 
 use body::{BodySink, OutgoingBody};
 use proxy::ProxyUse;
 use std::path::Path;
 use std::time::{Duration, Instant};
+use workbench_core::digest_auth;
+use workbench_core::Auth;
 use workbench_core::validation::validate;
 use workbench_core::{
     Body, ErrorKind, ExecutionError, Header, HttpRequest, HttpResponse, HttpVersionPref, Phase,
@@ -153,15 +156,76 @@ impl Executor {
 
         let recorder = redirect::RedirectRecorder::new(start);
         let (client, proxy_use) = self.build_client(req, &url, &recorder)?;
-        let (request, sent) = build_request(&client, req, &prepared, url).await?;
+        let (request, mut sent) = build_request(&client, req, &prepared, url, None).await?;
 
         mark("Requisição enviada");
-        let response = tokio::select! {
+        let mut response = tokio::select! {
             biased;
             _ = cancel.cancelled() => return Err(cancelled(Phase::AwaitResponse)),
             r = client.execute(request) => r.map_err(|e| classify::classify(&e, Phase::AwaitResponse, &proxy_use))?,
         };
         mark("Status e headers recebidos");
+
+        if let Auth::Digest { username, password } = &req.auth {
+            if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+                let values: Vec<String> = response
+                    .headers()
+                    .get_all(reqwest::header::WWW_AUTHENTICATE)
+                    .iter()
+                    .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
+                    .collect();
+                match digest_auth::best_challenge(values.iter().map(String::as_str)) {
+                    Some(Ok(challenge)) => {
+                        mark("Desafio Digest recebido (401)");
+                        // O corpo do 401 é descartado: a resposta exibida é a da segunda tentativa.
+                        let challenged = response.url().clone();
+                        loop {
+                            let chunk = tokio::select! {
+                                biased;
+                                _ = cancel.cancelled() => return Err(cancelled(Phase::ReceiveBody)),
+                                c = response.chunk() => c.map_err(|e| classify::classify(&e, Phase::ReceiveBody, &proxy_use))?,
+                            };
+                            if chunk.is_none() {
+                                break;
+                            }
+                        }
+                        let target = match challenged.query() {
+                            Some(q) => format!("{}?{q}", challenged.path()),
+                            None => challenged.path().to_string(),
+                        };
+                        let header = digest_auth::authorization(
+                            &challenge,
+                            prepared.method.as_str(),
+                            &target,
+                            username,
+                            password.expose(),
+                            &random_hex(16),
+                            1,
+                        )
+                        .map_err(|e| ExecutionError::new(ErrorKind::Unsupported, Phase::AwaitResponse, e.0))?;
+                        let (retry, retry_sent) = build_request(&client, req, &prepared, challenged, Some(header)).await?;
+                        sent = retry_sent;
+                        sent.notes.push(
+                            "Digest: a primeira tentativa (sem credenciais) recebeu 401 com o desafio; esta é a segunda, com a resposta calculada. O corpo, se houver, foi enviado nas duas.".into(),
+                        );
+                        mark("Requisição reenviada com Digest");
+                        response = tokio::select! {
+                            biased;
+                            _ = cancel.cancelled() => return Err(cancelled(Phase::AwaitResponse)),
+                            r = client.execute(retry) => r.map_err(|e| classify::classify(&e, Phase::AwaitResponse, &proxy_use))?,
+                        };
+                        mark("Status e headers recebidos");
+                    }
+                    Some(Err(e)) => {
+                        return Err(ExecutionError::new(ErrorKind::Unsupported, Phase::AwaitResponse, e.0)
+                            .with_details(values));
+                    }
+                    None => sent.notes.push("Digest configurado, mas o servidor respondeu 401 sem um desafio Digest; as credenciais não foram enviadas.".into()),
+                }
+            } else {
+                sent.notes.push("Digest configurado, mas o servidor não pediu autenticação (sem 401); as credenciais não foram enviadas.".into());
+            }
+        }
 
         let status = response.status();
         let version = response.version();
@@ -278,6 +342,7 @@ async fn build_request(
     req: &HttpRequest,
     prepared: &PreparedRequest,
     url: url::Url,
+    authorization: Option<String>,
 ) -> Result<(reqwest::Request, SentRequest), ExecutionError> {
     let method = reqwest::Method::from_bytes(prepared.method.as_str().as_bytes()).map_err(|_| {
         ExecutionError::new(ErrorKind::Validation, Phase::Prepare, format!("Método inválido: {}", prepared.method))
@@ -295,6 +360,14 @@ async fn build_request(
         };
         value.set_sensitive(is_sensitive_header(name.as_str()));
         builder = builder.header(name, value);
+    }
+
+    if let Some(value) = authorization {
+        let mut value = reqwest::header::HeaderValue::from_str(&value).map_err(|_| {
+            ExecutionError::new(ErrorKind::Validation, Phase::Prepare, "Credenciais com caracteres inválidos para o header Authorization.")
+        })?;
+        value.set_sensitive(true);
+        builder = builder.header(reqwest::header::AUTHORIZATION, value);
     }
 
     let user_has = |n: &str| prepared.headers.iter().any(|h| h.is(n));
@@ -379,7 +452,7 @@ fn headers_interleaved(headers: &[Header]) -> bool {
     })
 }
 
-fn cancelled(phase: Phase) -> ExecutionError {
+pub(crate) fn cancelled(phase: Phase) -> ExecutionError {
     ExecutionError::new(ErrorKind::Cancelled, phase, "A requisição foi cancelada pelo usuário.")
 }
 
@@ -394,4 +467,12 @@ pub(crate) fn local_file_error(what: &str, path: &Path, e: &std::io::Error) -> E
         format!("Não foi possível ler o {what} '{}': {e}.", path.display()),
     )
     .with_details(vec![e.to_string()])
+}
+
+/// Valor aleatório em hexadecimal (cnonce do Digest, state/PKCE do OAuth).
+pub fn random_hex(bytes: usize) -> String {
+    let mut buf = vec![0u8; bytes];
+    // Sem fonte de entropia o sistema operacional está quebrado; falhar alto é o correto.
+    getrandom::fill(&mut buf).expect("fonte de entropia do sistema indisponível");
+    buf.iter().map(|b| format!("{b:02x}")).collect()
 }

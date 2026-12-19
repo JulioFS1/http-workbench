@@ -19,6 +19,7 @@ const COMMANDS: &[&str] = &[
     "open_preview_window",
     "pdf_bytes",
     "analyze_request",
+    "oauth_token",
     "storage_status",
     "collection_tree",
     "create_collection",

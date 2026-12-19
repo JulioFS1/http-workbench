@@ -71,6 +71,9 @@ class Workbench {
   dialog = $state<DialogSpec | null>(null);
   sidebar = $state<SidebarTab>("collections");
   preferencesOpen = $state(false);
+  /** Obtenção de token OAuth em andamento (id para cancelar) e último erro. */
+  oauthRunning = $state<string | null>(null);
+  oauthError = $state<import("./bindings/ErrorView").ErrorView | null>(null);
   private blank: HttpRequest | null = null;
 
   /** Há edições no construtor que não estão no modelo salvo. */
@@ -278,6 +281,33 @@ class Workbench {
       this.running = false;
       this.executionId = null;
     }
+  }
+
+  /** "Obter token" / "Renovar token" da aba Auth. Grava o resultado na requisição
+   *  (o modelo salvo só muda ao salvar). */
+  async oauthToken(action: "obtain" | "refresh") {
+    if (!this.request || this.oauthRunning) return;
+    const id = newExecutionId();
+    this.oauthRunning = id;
+    this.oauthError = null;
+    try {
+      const t = await api.oauthToken(id, $state.snapshot(this.request) as HttpRequest, this.activeEnv, action);
+      const auth = this.request.auth;
+      if (auth.type === "oauth2") {
+        auth.access_token = t.access_token;
+        if (t.refresh_token) auth.refresh_token = t.refresh_token;
+        auth.expires_at = t.expires_at;
+      }
+      if (t.notes.length) this.notices = [...this.notices, ...t.notes];
+    } catch (e) {
+      this.oauthError = api.asExecutionError(e);
+    } finally {
+      this.oauthRunning = null;
+    }
+  }
+
+  async cancelOAuth() {
+    if (this.oauthRunning) await api.cancelRequest(this.oauthRunning);
   }
 
   async cancel() {

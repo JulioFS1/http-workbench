@@ -9,6 +9,7 @@
 //! O crate não depende de interface gráfica nem do motor HTTP: ele descreve *o que*
 //! deve ser enviado. O crate `workbench-executor` decide *como* enviar.
 
+pub mod digest_auth;
 pub mod error;
 pub mod format;
 pub mod http;
@@ -27,7 +28,7 @@ pub use error::{ErrorKind, ExecutionError, Phase};
 pub use http::headers::{Header, is_sensitive_header};
 pub use http::method::Method;
 pub use request::{HttpRequest, PreparedRequest, RequestCookie};
-pub use request::auth::{ApiKeyLocation, Auth};
+pub use request::auth::{ApiKeyLocation, Auth, OAuth2ClientAuth, OAuth2Config, OAuth2Grant};
 pub use request::body::{Body, FormField, MultipartField, MultipartValue};
 pub use request::settings::{
     ClientIdentity, HttpVersionPref, ProxyAuth, ProxyConfig, ProxyMode, RedirectSettings,

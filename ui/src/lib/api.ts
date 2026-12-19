@@ -20,6 +20,8 @@ import type { CollectionTree } from "./bindings/CollectionTree";
 import type { Environment } from "./bindings/Environment";
 import type { ExecContext } from "./bindings/ExecContext";
 import type { Folder } from "./bindings/Folder";
+import type { OAuthTokens } from "./bindings/OAuthTokens";
+import type { TokenAction } from "./bindings/TokenAction";
 import type { GlobalProxy } from "./bindings/GlobalProxy";
 import type { ProxyMode } from "./bindings/ProxyMode";
 import type { HistoryDetail } from "./bindings/HistoryDetail";
@@ -145,3 +147,8 @@ export const setHistorySettings = (settings: HistorySettings) => invoke<void>("s
 export const globalProxy = () => invoke<GlobalProxy>("global_proxy");
 /** Retorna as credenciais que não puderam ir para o cofre. */
 export const setGlobalProxy = (proxy: ProxyMode) => invoke<string[]>("set_global_proxy", { proxy });
+
+/** Obtém/renova o token OAuth 2.0. No Authorization Code abre o navegador do sistema;
+ *  cancela com `cancelRequest(executionId)`. Erros chegam como `ErrorView`. */
+export const oauthToken = (executionId: string, request: HttpRequest, environmentId: string | null, action: TokenAction) =>
+  invoke<OAuthTokens>("oauth_token", { request, call: { execution_id: executionId, environment_id: environmentId, action } });

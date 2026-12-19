@@ -182,6 +182,22 @@ no Linux, `~/Library/Application Support/dev.httpworkbench.app` no macOS).
   é opção explícita, com aviso. Reabrir um item coloca a requisição no construtor
   como não salva.
 
+## Autenticação: Digest e OAuth 2.0
+
+* **Digest** (RFC 7616): MD5, MD5-sess, SHA-256 e SHA-256-sess, `qop=auth` ou sem
+  qop, `userhash`. A primeira tentativa vai sem credenciais; ao receber `401` com o
+  desafio, o motor calcula a resposta e reenvia (a timeline mostra as duas etapas).
+  `-u user:senha --digest` do cURL é importado como Digest.
+* **OAuth 2.0**: Client Credentials e Authorization Code com PKCE (S256), além de
+  renovação por refresh token. "Obter token" é sempre uma ação explícita: no
+  Authorization Code, o navegador do sistema abre a página do provedor e o código
+  volta para `http://127.0.0.1:<porta>/callback` (porta aleatória ou fixa, conforme o
+  cadastro no provedor); o `state` é conferido e a espera pode ser cancelada (limite
+  de 5 minutos). A chamada ao endpoint de token usa o mesmo motor e herda TLS, proxy
+  e timeouts da requisição. O token vai em `Authorization: Bearer` e é guardado no
+  cofre ao salvar o modelo, junto com o client secret e o refresh token. Erros do
+  provedor (`invalid_client`, `invalid_grant`...) aparecem explicados.
+
 ## Importar cURL
 
 Clique em **Importar** ou cole um `curl ...` na barra de URL. O comando é apenas
@@ -249,6 +265,14 @@ Ctrl+C cancela a execução. Tokens e senhas aparecem mascarados na saída.
   memória (`p12-keystore`, Rust puro: PBES2/AES e os legados 3DES/RC2). Nada vai
   para o disco. Chaves aceitas: RSA, ECDSA P-256/P-384 e Ed25519. Chaves PEM
   protegidas por senha continuam sem suporte (use PEM sem senha ou PFX).
+* **Digest:** `qop=auth-int` (hash do corpo) e SHA-512-256 não são suportados e
+  geram erro explícito. Com Digest, um corpo é enviado duas vezes (na tentativa que
+  recebe o desafio e na autenticada), pois o nonce só existe depois do primeiro 401.
+* **OAuth 2.0:** o token não é renovado automaticamente; quando expira, a validação
+  avisa e o botão "Renovar token" faz a troca. Fluxos implícito e de senha (ambos
+  desaconselhados pela especificação atual) e device code não estão disponíveis; um
+  token obtido por fora pode ser colado no campo do token. As chamadas ao endpoint de
+  token não entram no histórico.
 * **Proxy global:** as requisições com proxy "Proxy global" usam o proxy das
   Preferências (⚙ na barra lateral; padrão: proxy do sistema). A senha fica no cofre.
 * Cada execução cria um cliente novo, então não há reaproveitamento de conexão

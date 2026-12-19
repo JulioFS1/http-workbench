@@ -150,7 +150,10 @@ fn credentials_and_auth_schemes() {
     let o = imp("curl -u 'joao:s3gr3d0' https://h/");
     assert_eq!(o.request.auth, Auth::Basic { username: "joao".into(), password: Secret::new("s3gr3d0") });
     let o = imp("curl --digest -u joao:x https://h/");
-    assert!(has_issue(&o, "--digest"));
+    assert_eq!(o.request.auth, Auth::Digest { username: "joao".into(), password: Secret::new("x") });
+    assert!(!has_issue(&o, "--digest"));
+    let o = imp("curl --ntlm -u joao:x https://h/");
+    assert!(has_issue(&o, "--ntlm"));
     let o = imp("curl -u joao https://h/");
     assert!(has_issue(&o, "senha não foi informada"));
     let o = imp("curl --oauth2-bearer abc.def https://h/");

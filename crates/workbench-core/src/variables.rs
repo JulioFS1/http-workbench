@@ -199,7 +199,18 @@ pub fn resolve(req: &HttpRequest, source: &dyn VariableSource) -> Result<HttpReq
     }
     match &mut r.auth {
         Auth::None => {}
-        Auth::Basic { username, password } => {
+        Auth::OAuth2(cfg) => {
+            for f in [&mut cfg.token_url, &mut cfg.authorization_url, &mut cfg.client_id, &mut cfg.scope] {
+                v.apply(f);
+            }
+            v.apply(cfg.client_secret.expose_mut());
+            v.apply(cfg.access_token.expose_mut());
+            for f in &mut cfg.extra_params {
+                v.apply(&mut f.name);
+                v.apply(&mut f.value);
+            }
+        }
+        Auth::Basic { username, password } | Auth::Digest { username, password } => {
             v.apply(username);
             v.apply(password.expose_mut());
         }

@@ -52,7 +52,19 @@ pub fn sensitive_fields(req: &mut HttpRequest) -> Vec<SensitiveField<'_>> {
     }
     match auth {
         Auth::None => {}
-        Auth::Basic { password, .. } => out.push(SensitiveField { path: "auth.password".into(), value: password.expose_mut() }),
+        Auth::OAuth2(cfg) => {
+            out.push(SensitiveField { path: "auth.client_secret".into(), value: cfg.client_secret.expose_mut() });
+            out.push(SensitiveField { path: "auth.access_token".into(), value: cfg.access_token.expose_mut() });
+            out.push(SensitiveField { path: "auth.refresh_token".into(), value: cfg.refresh_token.expose_mut() });
+            for (i, f) in cfg.extra_params.iter_mut().enumerate() {
+                if is_sensitive_param(&f.name) {
+                    out.push(SensitiveField { path: format!("auth.extra_params[{i}].value"), value: &mut f.value });
+                }
+            }
+        }
+        Auth::Basic { password, .. } | Auth::Digest { password, .. } => {
+            out.push(SensitiveField { path: "auth.password".into(), value: password.expose_mut() })
+        }
         Auth::Bearer { token, .. } => out.push(SensitiveField { path: "auth.token".into(), value: token.expose_mut() }),
         Auth::ApiKey { value, .. } => out.push(SensitiveField { path: "auth.value".into(), value: value.expose_mut() }),
         Auth::Custom { headers, query } => {

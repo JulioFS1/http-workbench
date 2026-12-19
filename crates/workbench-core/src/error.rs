@@ -28,6 +28,8 @@ pub enum ErrorKind {
     Cancelled,
     /// Recurso não suportado pelo motor HTTP atual.
     Unsupported,
+    /// Falha ao obter credenciais (OAuth 2.0: endpoint de token ou autorização).
+    Authentication,
     Internal,
 }
 
@@ -39,6 +41,7 @@ impl ErrorKind {
             ErrorKind::Dns => "Erro de resolução DNS",
             ErrorKind::Connection => "Erro de conexão",
             ErrorKind::Tls => "Erro de certificado / TLS",
+            ErrorKind::Authentication => "Falha de autenticação",
             ErrorKind::Proxy => "Erro de proxy",
             ErrorKind::Timeout => "Tempo esgotado",
             ErrorKind::Protocol => "Erro de protocolo",

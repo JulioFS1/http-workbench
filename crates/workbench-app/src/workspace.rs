@@ -128,6 +128,24 @@ fn validation_error(message: String) -> ErrorView {
     ErrorView::from(ExecutionError::new(ErrorKind::Validation, Phase::Prepare, message))
 }
 
+/// Aplica o proxy global, resolve as variáveis e valida. Erros de validação
+/// impedem o envio.
+fn resolve_for_execution(
+    store: Option<&Store>,
+    req: &HttpRequest,
+    env: Option<&str>,
+) -> Result<(HttpRequest, ResolvedVariables), ErrorView> {
+    let vars = variables(store, env).map_err(validation_error)?;
+    let effective = with_global_proxy(store, req);
+    let (resolved, report) = resolve_and_validate(&effective, &|n: &str| vars.values.get(n).cloned());
+    let resolved = resolved.map_err(|e| validation_error(e.to_string()))?;
+    if report.has_errors() {
+        let msgs: Vec<String> = report.errors().map(|i| i.message.clone()).collect();
+        return Err(validation_error(msgs.join(" ")));
+    }
+    Ok((resolved, vars))
+}
+
 /// Resolve as variáveis, executa, mascara segredos no que é exibido e registra no
 /// histórico. `req` é a requisição como está no construtor (o modelo não muda).
 pub async fn execute(
@@ -139,17 +157,7 @@ pub async fn execute(
     req: &HttpRequest,
     ctx: &ExecContext,
 ) -> Result<ResponseView, ErrorView> {
-    let vars = variables(store, ctx.environment_id.as_deref()).map_err(validation_error)?;
-    let effective = with_global_proxy(store, req);
-    let (resolved, report) = resolve_and_validate(&effective, &|n: &str| vars.values.get(n).cloned());
-    let resolved = match resolved {
-        Ok(r) => r,
-        Err(e) => return Err(validation_error(e.to_string())),
-    };
-    if report.has_errors() {
-        let msgs: Vec<String> = report.issues.iter().filter(|i| i.severity == workbench_core::Severity::Error).map(|i| i.message.clone()).collect();
-        return Err(validation_error(msgs.join(" ")));
-    }
+    let (resolved, vars) = resolve_for_execution(store, req, ctx.environment_id.as_deref())?;
     let display_url = mask_secrets(&resolved.prepare().masked_url(), &vars.secret_values);
     let token: CancellationToken = executions.start(id);
     let result = executor.execute(&resolved, &token).await;
@@ -182,6 +190,105 @@ pub async fn execute(
             Err(view)
         }
     }
+}
+
+/// Tokens obtidos para preencher a aba Auth (a interface grava na requisição).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Debug, Clone, Serialize)]
+pub struct OAuthTokens {
+    pub access_token: String,
+    /// `None` quando o servidor não devolveu um novo (o atual continua valendo).
+    pub refresh_token: Option<String>,
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub expires_at: Option<i64>,
+    pub scope: Option<String>,
+    /// Observações (ex.: tipo de token diferente de bearer).
+    pub notes: Vec<String>,
+}
+
+/// Como o "Obter token" foi pedido.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TokenAction {
+    /// Usa o fluxo configurado (client credentials ou authorization code).
+    Obtain,
+    Refresh,
+}
+
+/// Pedido de "Obter/Renovar token".
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Debug, Clone, Deserialize)]
+pub struct TokenCall {
+    /// Id para cancelar com `cancel_request`.
+    pub execution_id: String,
+    pub environment_id: Option<String>,
+    pub action: TokenAction,
+}
+
+/// Tempo máximo esperando o retorno do navegador no Authorization Code.
+pub const AUTHORIZATION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// Obtém ou renova o token OAuth 2.0 da requisição (ação explícita do usuário).
+/// `open_browser` abre a URL de autorização no navegador do sistema.
+pub async fn oauth_token(
+    executor: &Executor,
+    executions: &Executions,
+    store: Option<&Store>,
+    req: &HttpRequest,
+    call: &TokenCall,
+    open_browser: impl FnOnce(&str) -> Result<(), String>,
+) -> Result<OAuthTokens, ErrorView> {
+    let (id, env, action) = (call.execution_id.as_str(), call.environment_id.as_deref(), call.action);
+    use workbench_executor::oauth::{Loopback, TokenGrant, authorization_url, fetch_token, pkce};
+    // Só a autenticação e as configurações (TLS, proxy, timeouts) importam aqui: a
+    // URL e o corpo da requisição principal não precisam estar prontos.
+    let vars = variables(store, env).map_err(validation_error)?;
+    let mut carrier = HttpRequest { auth: req.auth.clone(), settings: req.settings.clone(), ..HttpRequest::default() };
+    carrier = with_global_proxy(store, &carrier);
+    let resolved = workbench_core::variables::resolve(&carrier, &|n: &str| vars.values.get(n).cloned())
+        .map_err(|e| validation_error(e.to_string()))?;
+    let workbench_core::Auth::OAuth2(cfg) = &resolved.auth else {
+        return Err(validation_error("A autenticação desta requisição não é OAuth 2.0.".into()));
+    };
+    let cancel = executions.start(id);
+    let result = async {
+        let grant = match (action, cfg.grant) {
+            (TokenAction::Refresh, _) => TokenGrant::Refresh,
+            (TokenAction::Obtain, workbench_core::OAuth2Grant::ClientCredentials) => TokenGrant::ClientCredentials,
+            (TokenAction::Obtain, workbench_core::OAuth2Grant::AuthorizationCode) => {
+                let lb = Loopback::bind(cfg.redirect_port).await?;
+                let redirect_uri = lb.redirect_uri();
+                let state = workbench_executor::random_hex(16);
+                let (verifier, challenge) = if cfg.use_pkce { let (v, c) = pkce(); (Some(v), Some(c)) } else { (None, None) };
+                let url = authorization_url(cfg, &redirect_uri, &state, challenge.as_deref())?;
+                open_browser(&url).map_err(|e| {
+                    ExecutionError::new(ErrorKind::Internal, Phase::Prepare, "Não foi possível abrir o navegador do sistema.")
+                        .with_details(vec![e])
+                })?;
+                let code = lb.wait(&state, &cancel, AUTHORIZATION_TIMEOUT).await?;
+                TokenGrant::AuthorizationCode { code, verifier, redirect_uri }
+            }
+        };
+        fetch_token(executor, &resolved, cfg, &grant, &cancel).await
+    }
+    .await;
+    executions.finish(id);
+    let t = result.map_err(|e| {
+        let mut v = ErrorView::from(e);
+        v.error.message = mask_secrets(&v.error.message, &vars.secret_values);
+        v
+    })?;
+    let mut notes = Vec::new();
+    if let Some(tt) = t.token_type.as_deref().filter(|t| !t.eq_ignore_ascii_case("bearer")) {
+        notes.push(format!("O servidor informou token_type \"{tt}\"; o token será enviado com o prefixo configurado (Bearer por padrão)."));
+    }
+    let expires_at = t.expires_in.map(|s| crate::workspace::now_ms() + (s as i64) * 1000);
+    Ok(OAuthTokens { access_token: t.access_token, refresh_token: t.refresh_token, expires_at, scope: t.scope, notes })
+}
+
+pub(crate) fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
 /// Falha ao gravar o histórico não deve derrubar a execução: apenas é ignorada
@@ -218,6 +325,7 @@ pub fn storage_err(e: StorageError) -> workbench_storage::StorageErrorView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::response::IntoResponse;
     use workbench_core::{Header, Method, ProxyMode};
     use workbench_storage::VariableInput;
     use workbench_storage::vault::StaticKey;
@@ -315,6 +423,47 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(err.error.kind, ErrorKind::Dns);
+    }
+
+    #[tokio::test]
+    async fn oauth_client_credentials_uses_secret_variable() {
+        use axum::routing::post;
+        let app = axum::Router::new().route(
+            "/token",
+            post(|headers: axum::http::HeaderMap| async move {
+                // "app:segredo-123" em Base64.
+                if headers.get("authorization").and_then(|v| v.to_str().ok()) == Some("Basic YXBwOnNlZ3JlZG8tMTIz") {
+                    axum::Json(serde_json::json!({"access_token": "at", "token_type": "mac", "expires_in": 60})).into_response()
+                } else {
+                    (axum::http::StatusCode::UNAUTHORIZED, axum::Json(serde_json::json!({"error": "invalid_client"}))).into_response()
+                }
+            }),
+        );
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        let (store, env) = setup(&format!("http://{addr}"));
+        let cfg = workbench_core::OAuth2Config {
+            token_url: "{{base}}/token".into(),
+            client_id: "app".into(),
+            client_secret: workbench_core::Secret::new("{{tok}}"),
+            ..Default::default()
+        };
+        // URL ainda vazia: obter o token não depende da requisição principal estar pronta.
+        let mut r = HttpRequest::new(Method::Get, "");
+        r.settings.proxy = ProxyMode::Direct;
+        r.auth = workbench_core::Auth::OAuth2(Box::new(cfg));
+        let before = now_ms();
+        let call = TokenCall { execution_id: "o".into(), environment_id: Some(env), action: TokenAction::Obtain };
+        let t = oauth_token(&Executor::default(), &Executions::default(), Some(&store), &r, &call, |_| {
+            panic!("client credentials não abre navegador")
+        })
+        .await
+        .unwrap();
+        assert_eq!(t.access_token, "at");
+        assert!(t.expires_at.unwrap() >= before + 60_000);
+        assert!(t.notes[0].contains("mac"));
+        assert!(store.list_history("", 10, 0).unwrap().is_empty(), "obter token não vai para o histórico");
     }
 
     #[test]

@@ -503,13 +503,19 @@ impl Builder {
                     (user.clone(), String::new())
                 }
             };
-            if let Some(scheme) = self.auth_scheme.clone() {
-                self.warn(
-                    Some(&scheme),
-                    format!("A autenticação {scheme} ainda não é suportada; as credenciais foram importadas como Basic. Revise antes de enviar, pois Basic expõe a senha codificada em Base64."),
-                );
+            match self.auth_scheme.clone().as_deref() {
+                Some(s) if s.trim_start_matches('-') == "digest" => {
+                    auth = Auth::Digest { username, password: Secret::new(password) }
+                }
+                Some(scheme) => {
+                    self.warn(
+                        Some(scheme),
+                        format!("A autenticação {scheme} não é suportada; as credenciais foram importadas como Basic. Revise antes de enviar, pois Basic expõe a senha codificada em Base64."),
+                    );
+                    auth = Auth::Basic { username, password: Secret::new(password) };
+                }
+                None => auth = Auth::Basic { username, password: Secret::new(password) },
             }
-            auth = Auth::Basic { username, password: Secret::new(password) };
         }
         if let Some(token) = self.bearer.clone() {
             if !matches!(auth, Auth::None) {

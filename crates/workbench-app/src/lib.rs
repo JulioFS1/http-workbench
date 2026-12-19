@@ -79,6 +79,23 @@ async fn execute_request(
     workspace::execute(&executor, &executions, &store, persistence.as_ref().ok(), &execution_id, &request, &ctx).await
 }
 
+/// Obtém ou renova o token OAuth 2.0 (ação explícita do usuário). No Authorization
+/// Code, abre o navegador do sistema e aguarda o retorno em 127.0.0.1; pode ser
+/// cancelado com `cancel_request(executionId)`.
+#[tauri::command]
+async fn oauth_token(
+    app: tauri::AppHandle,
+    executor: tauri::State<'_, Executor>,
+    executions: tauri::State<'_, Executions>,
+    persistence: tauri::State<'_, workspace::Persistence>,
+    request: HttpRequest,
+    call: workspace::TokenCall,
+) -> Result<workspace::OAuthTokens, ErrorView> {
+    use tauri_plugin_opener::OpenerExt;
+    let open = |url: &str| app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string());
+    workspace::oauth_token(&executor, &executions, persistence.as_ref().ok(), &request, &call, open).await
+}
+
 /// Validação e prévia com as variáveis do ambiente escolhido resolvidas.
 #[tauri::command(async)]
 fn analyze_request(
@@ -232,6 +249,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(Executor::default())
         .manage(Executions::default())
         .manage(ResponseStore::default())
@@ -271,6 +289,7 @@ pub fn run() {
             open_preview_window,
             pdf_bytes,
             analyze_request,
+            oauth_token,
             storage_cmds::storage_status,
             storage_cmds::collection_tree,
             storage_cmds::create_collection,
