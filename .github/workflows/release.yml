@@ -7,6 +7,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    # Temporário: primeiro release, publicado a partir deste branch.
+    branches: ["claude/project-thread-2oqlqg"]
   workflow_dispatch:
     inputs:
       tag:
@@ -17,16 +19,32 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.inputs.tag || github.ref_name }}
   CARGO_INCREMENTAL: "0"
 
 jobs:
   create-release:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
+      - uses: actions/checkout@v5
+
+      # Tag enviada, tag informada à mão, ou "v" + versão do tauri.conf.json.
+      - name: Definir a tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then tag="$INPUT_TAG"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"
+          else tag="v$(jq -r .version crates/workbench-app/tauri.conf.json)"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - name: Criar o release (se ainda não existir)
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
@@ -45,6 +63,8 @@ jobs:
           - os: ubuntu-22.04
             name: linux
     runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ needs.create-release.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
 
