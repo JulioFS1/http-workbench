@@ -7,8 +7,6 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    # Temporário: primeiro release, publicado a partir deste branch.
-    branches: ["claude/project-thread-2oqlqg"]
   workflow_dispatch:
     inputs:
       tag:
