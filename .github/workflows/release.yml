@@ -1,0 +1,93 @@
+# Compila o HTTP Workbench e publica os executáveis em um release do GitHub.
+#
+# Dispara ao enviar uma tag `v*` (ex.: `git tag v0.1.0 && git push origin v0.1.0`)
+# ou manualmente pela aba Actions, informando a tag.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag do release (ex.: v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Criar o release (se ainda não existir)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "HTTP Workbench $TAG" \
+              --notes "Executáveis gerados automaticamente pelo workflow Release."
+          fi
+
+  build:
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+          - os: ubuntu-22.04
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Dependências do sistema (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev
+
+      - name: Dependências do frontend
+        run: npm ci
+
+      - name: Compilar
+        run: npx tauri build
+
+      - name: Enviar os arquivos (Windows)
+        if: matrix.name == 'windows'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver="${TAG#v}"
+          cp target/release/workbench-app.exe "HTTP-Workbench_${ver}_x64_portable.exe"
+          gh release upload "$TAG" --clobber \
+            "HTTP-Workbench_${ver}_x64_portable.exe" \
+            target/release/bundle/nsis/*.exe \
+            target/release/bundle/msi/*.msi
+
+      - name: Enviar os arquivos (Linux)
+        if: matrix.name == 'linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" --clobber \
+            target/release/bundle/appimage/*.AppImage \
+            target/release/bundle/deb/*.deb \
+            target/release/bundle/rpm/*.rpm
