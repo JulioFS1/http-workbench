@@ -27,7 +27,15 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - uses: actions/checkout@v5
+      # O repositório usa SHA-256, que o actions/checkout ainda não suporta;
+      # o git clone detecta o formato sozinho.
+      - name: Baixar o código
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
+            clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
 
       # Tag enviada, tag informada à mão, ou "v" + versão do tauri.conf.json.
       - name: Definir a tag
@@ -47,7 +55,7 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_REF_NAME" \
               --title "HTTP Workbench $TAG" \
               --notes "Executáveis gerados automaticamente pelo workflow Release."
           fi
@@ -66,7 +74,15 @@ jobs:
     env:
       TAG: ${{ needs.create-release.outputs.tag }}
     steps:
-      - uses: actions/checkout@v5
+      # O repositório usa SHA-256, que o actions/checkout ainda não suporta;
+      # o git clone detecta o formato sozinho.
+      - name: Baixar o código
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
+            clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
 
       - uses: actions/setup-node@v5
         with:
