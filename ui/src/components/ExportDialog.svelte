@@ -9,6 +9,7 @@
   import type { ExportFormat } from "../lib/bindings/ExportFormat";
   import type { CredentialMode } from "../lib/bindings/CredentialMode";
   import type { HttpRequest } from "../lib/bindings/HttpRequest";
+  import Modal from "./Modal.svelte";
 
   type Target = { kind: "request" } | { kind: "collection"; id: string; name: string };
   let { target }: { target: Target } = $props();
@@ -67,8 +68,7 @@
   const close = () => (wb.exporting = null);
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={close}></div>
-<div class="modal" role="dialog" aria-modal="true" aria-label="Exportar">
+<Modal id="export" label="Exportar" onclose={close}>
   <header>
     <h3>{target.kind === "request" ? "Exportar requisição" : `Exportar coleção "${target.name}"`}</h3>
     <button class="icon" type="button" onclick={close} title="Fechar">✕</button>
@@ -109,7 +109,7 @@
     <button type="button" onclick={copy} disabled={!result}>Copiar</button>
     <button type="button" class="primary" onclick={saveFile} disabled={!result}>Salvar arquivo…</button>
   </div>
-</div>
+</Modal>
 
 <style>
   .export-text { min-height: 220px; }

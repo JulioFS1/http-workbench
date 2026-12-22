@@ -44,11 +44,11 @@ button.link { background: none; border: none; color: var(--accent); padding: 6px
 .warn-inline { color: var(--warn); margin: 6px 0; font-size: 12.5px; }
 h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
 
-.builder { background: var(--panel); border-bottom: 1px solid var(--border); padding: 12px 14px 8px; display: flex; flex-direction: column; height: 52%; min-height: 240px; }
+.builder { background: var(--panel); padding: 12px 14px 8px; display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; }
 .request-bar { display: flex; gap: 8px; }
 .request-bar .method { width: 140px; font-weight: 600; }
 .request-bar .method-custom { width: 130px; }
-.request-bar .url { flex: 1; }
+.request-bar .url { flex: 1; min-width: 0; }
 
 .tabs { display: flex; gap: 2px; margin-top: 10px; border-bottom: 1px solid var(--border); }
 .tabs button { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; color: var(--muted); }
@@ -94,6 +94,9 @@ label.radio { display: inline-flex; align-items: center; gap: 4px; margin-right:
 .body-kinds { margin-bottom: 8px; }
 .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
 textarea.editor { width: 100%; min-height: 160px; resize: vertical; tab-size: 2; }
+/* O editor do corpo acompanha a altura do painel da requisição. */
+.builder > .tab-body:has(> textarea.editor) { display: flex; flex-direction: column; }
+.builder > .tab-body > textarea.editor { flex: 1 0 auto; min-height: 90px; }
 .file-picker { display: inline-flex; gap: 8px; align-items: center; }
 .file-meta { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 details.sent-preview { margin-top: 12px; }
@@ -124,7 +127,11 @@ pre.raw { margin: 0; white-space: pre-wrap; word-break: break-word; }
 .transport-error ol { font-size: 12px; color: var(--muted); }
 
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 10; }
-.modal { position: fixed; z-index: 11; top: 6vh; left: 50%; transform: translateX(-50%); width: min(920px, 92vw); max-height: 88vh; overflow: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.modal-frame { position: fixed; z-index: 11; top: 6vh; left: 50%; transform: translateX(-50%); width: min(920px, 92vw); max-height: 90vh; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.modal { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }
+.modal > * { flex-shrink: 0; }
+/* O espaço extra de um diálogo maior vai para o campo de texto. */
+.modal > textarea.editor, .modal > .dialog-form, .modal label.field:has(textarea), .modal label.field textarea { flex-grow: 1; }
 .modal header { display: flex; justify-content: space-between; align-items: center; }
 .modal h3 { margin: 0; }
 .modal textarea.editor { min-height: 180px; }
@@ -141,8 +148,8 @@ pre.raw { margin: 0; white-space: pre-wrap; word-break: break-word; }
 /* ---- Etapa 6: barra lateral, modelos, ambientes, histórico ---- */
 main { flex-direction: row; }
 .workarea { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.sidebar { width: 300px; flex-shrink: 0; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
-.sidebar > .tabs { margin: 0; padding: 0 6px; }
+.sidebar { flex-shrink: 0; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+.sidebar > .tabs { flex-wrap: wrap; margin: 0; padding: 0 6px; }
 .sidebar-body { flex: 1; overflow: auto; padding: 6px 0; }
 .pad { padding: 0 10px; }
 .vault-warn { margin: 8px; padding: 6px 8px; font-size: 12px; color: var(--warn); background: #2b2610; border: 1px solid #6b5b10; border-radius: var(--radius); }
@@ -174,13 +181,14 @@ main { flex-direction: row; }
 .var-row .value, .var-row .secret input { padding: 4px; width: 0; min-width: 0; }
 .var-row .keep { flex: 1; min-width: 0; text-align: left; color: var(--muted); padding: 4px; font-size: 12px; }
 .var-row .secret-flag { gap: 2px; font-size: 12px; }
-.model-line { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+.model-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
 .model-line .model-name { font-weight: 600; }
 .model-line .spacer { flex: 1; }
-.model-line button { padding: 4px 10px; }
+.model-line button { padding: 4px 10px; white-space: nowrap; }
+.model-line .env { white-space: nowrap; }
 .model-line .env select { padding: 4px 6px; }
 .vars-inline { margin: 6px 0 0; font-size: 12px; }
-.modal.small { width: min(480px, 92vw); }
+.modal-frame.small { width: min(480px, 92vw); }
 .modal label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
 .modal label.field input, .modal label.field select, .modal label.field textarea { color: var(--text); }
 .dialog-form { display: flex; flex-direction: column; gap: 8px; }

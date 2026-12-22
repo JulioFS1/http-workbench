@@ -10,6 +10,7 @@
   import type { ConnectionDiagnosis } from "../lib/bindings/ConnectionDiagnosis";
   import type { DiagStepKind } from "../lib/bindings/DiagStepKind";
   import type { HttpRequest } from "../lib/bindings/HttpRequest";
+  import Modal from "./Modal.svelte";
 
   let result = $state<ConnectionDiagnosis | null>(null);
   let error = $state<string | null>(null);
@@ -44,8 +45,7 @@
   const when = (iso: string) => (iso ? formatWhen(Date.parse(iso)) : "—");
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={close}></div>
-<div class="modal wide" role="dialog" aria-modal="true" aria-label="Diagnóstico de conexão">
+<Modal id="diagnosis" label="Diagnóstico de conexão" onclose={close}>
   <header>
     <h3>Diagnóstico de conexão{result ? ` · ${result.host}:${result.port}` : ""}</h3>
     <button class="icon" type="button" onclick={close} title="Fechar">✕</button>
@@ -116,10 +116,9 @@
     <button type="button" onclick={run} disabled={!!running}>Repetir</button>
     <button type="button" class="primary" onclick={close}>Fechar</button>
   </div>
-</div>
+</Modal>
 
 <style>
-  .wide { max-height: 86vh; overflow: auto; }
   .steps { width: 100%; border-collapse: collapse; margin: 6px 0; }
   .steps th { text-align: left; width: 44px; padding: 4px; }
   .steps td { padding: 4px; vertical-align: top; }

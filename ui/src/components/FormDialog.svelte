@@ -3,6 +3,7 @@
   import { untrack } from "svelte";
   import { wb, type DialogSpec } from "../lib/state.svelte";
   import { errorText } from "../lib/api";
+  import Modal from "./Modal.svelte";
 
   let { spec }: { spec: DialogSpec } = $props();
   // O diálogo é recriado a cada novo `spec` ({#key} no App): o valor inicial basta.
@@ -27,8 +28,7 @@
   const close = () => (wb.dialog = null);
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={close}></div>
-<div class="modal small" role="dialog" aria-modal="true" aria-label={spec.title}>
+<Modal id="form" label={spec.title} small onclose={close}>
 <form class="dialog-form" onsubmit={submit}>
   <header>
     <h3>{spec.title}</h3>
@@ -55,4 +55,4 @@
     <button type="submit" class={spec.danger ? "danger" : "primary"} disabled={busy}>{spec.confirm}</button>
   </div>
 </form>
-</div>
+</Modal>

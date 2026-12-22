@@ -94,6 +94,13 @@ npm run tauri build        # instalador em target/release/bundle
 
 Ctrl+Enter envia; durante a execução o botão Send vira Cancelar.
 
+**Tamanho dos painéis:** arraste a divisória entre a barra lateral e a área de
+trabalho, ou entre a requisição e a resposta. Os diálogos (Importar, Exportar,
+Diagnóstico, Preferências e formulários) mudam de tamanho pelas bordas direita e
+inferior ou pelo canto. Com o foco numa divisória, as setas também ajustam. Duplo
+clique restaura aquele tamanho; em Preferências (⚙) há um botão para restaurar todos.
+Os tamanhos são lembrados ao reabrir o app.
+
 Depois de alterar modelos no `workbench-core`, regenere os tipos do frontend com
 `npm run bindings` e confira com `npm run check`.
 

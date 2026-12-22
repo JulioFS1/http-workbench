@@ -6030,7 +6030,7 @@ dependencies = [
 
 [[package]]
 name = "workbench-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -6053,7 +6053,7 @@ dependencies = [
 
 [[package]]
 name = "workbench-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
  "tokio",
@@ -6063,7 +6063,7 @@ dependencies = [
 
 [[package]]
 name = "workbench-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "md-5",
@@ -6079,7 +6079,7 @@ dependencies = [
 
 [[package]]
 name = "workbench-executor"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -6106,7 +6106,7 @@ dependencies = [
 
 [[package]]
 name = "workbench-importer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -6121,7 +6121,7 @@ dependencies = [
 
 [[package]]
 name = "workbench-storage"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chacha20poly1305",
  "getrandom 0.4.4",

@@ -18,11 +18,21 @@
   import PreferencesDialog from "./components/PreferencesDialog.svelte";
   import ExportDialog from "./components/ExportDialog.svelte";
   import DiagnosisDialog from "./components/DiagnosisDialog.svelte";
+  import Splitter from "./components/Splitter.svelte";
   import { errorText } from "./lib/api";
+  import { layout, saveLayout } from "./lib/layout.svelte";
+  import { BUILDER, clamp, clampBuilder, RESPONSE_MIN, SIDEBAR, sidebarMax } from "./lib/layout";
 
   type Tab = "params" | "headers" | "auth" | "body" | "cookies" | "settings";
   let tab = $state<Tab>("params");
   let loadError = $state<string | null>(null);
+
+  // Os tamanhos gravados não mudam quando a janela encolhe; só a exibição é limitada.
+  let windowWidth = $state(window.innerWidth);
+  let workareaHeight = $state(0);
+  const maxSidebar = $derived(sidebarMax(windowWidth));
+  const sidebarWidth = $derived(clamp(layout.sidebar, SIDEBAR.min, maxSidebar));
+  const builderHeight = $derived(clampBuilder(layout.builder * workareaHeight, workareaHeight));
 
   onMount(() => {
     wb.init().catch((e) => (loadError = String(e)));
@@ -62,13 +72,25 @@
   });
 </script>
 
+<svelte:window bind:innerWidth={windowWidth} />
+
 <main>
   {#if loadError}
     <p class="err">Falha ao iniciar: {loadError}</p>
   {:else if wb.request}
-    <Sidebar />
-    <div class="workarea">
-    <section class="builder">
+    <Sidebar width={sidebarWidth} />
+    <Splitter
+      axis="x"
+      label="Largura da barra lateral"
+      value={sidebarWidth}
+      min={SIDEBAR.min}
+      max={maxSidebar}
+      onresize={(px) => (layout.sidebar = clamp(px, SIDEBAR.min, maxSidebar))}
+      oncommit={saveLayout}
+      onreset={() => { layout.sidebar = SIDEBAR.initial; saveLayout(); }}
+    />
+    <div class="workarea" bind:clientHeight={workareaHeight}>
+    <section class="builder" style:height="{builderHeight}px">
       <RequestBar />
       <ImportNotice />
       <Notices />
@@ -85,6 +107,16 @@
       </div>
       <IssuesList />
     </section>
+    <Splitter
+      axis="y"
+      label="Altura da requisição"
+      value={builderHeight}
+      min={BUILDER.min}
+      max={workareaHeight - RESPONSE_MIN}
+      onresize={(px) => (layout.builder = clampBuilder(px, workareaHeight) / workareaHeight)}
+      oncommit={saveLayout}
+      onreset={() => { layout.builder = BUILDER.initial; saveLayout(); }}
+    />
     <ResponsePanel />
     </div>
     {#if wb.importText !== null}<ImportDialog />{/if}
