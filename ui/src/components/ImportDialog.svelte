@@ -8,6 +8,7 @@
   import type { ImportOutcome } from "../lib/bindings/ImportOutcome";
   import type { ImportKind } from "../lib/bindings/ImportKind";
   import type { HarSummary } from "../lib/bindings/HarSummary";
+  import Modal from "./Modal.svelte";
 
   let text = $state(wb.importText ?? "");
   let dialect = $state<Dialect>("auto");
@@ -109,8 +110,7 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={close}></div>
-<div class="modal" role="dialog" aria-modal="true" aria-label="Importar">
+<Modal id="import" label="Importar" onclose={close}>
   <header>
     <h3>Importar</h3>
     <button class="icon" type="button" onclick={close} title="Fechar">✕</button>
@@ -194,7 +194,7 @@
       <button type="button" class="primary" disabled={!outcome} onclick={() => outcome && wb.loadImported(outcome.request, outcome.issues)}>Carregar no construtor</button>
     </div>
   {/if}
-</div>
+</Modal>
 
 <style>
   .har-list ul { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
